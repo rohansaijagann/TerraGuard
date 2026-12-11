@@ -2916,49 +2916,92 @@ body.dark-theme .ai-window-header{background:rgba(0,0,0,0.15)}
             { name: "KVK Gonikoppal (Kodagu)", name_kn: "ಕೃಷಿ ವಿಜ್ಞಾನ ಕೇಂದ್ರ ಗೋಣಿಕೊಪ್ಪಲು (ಕೊಡಗು)", type: "RSK", district: "Kodagu", lat: 12.1800, lon: 75.9300 }
         ];
 
+        let _searchDebounceTimer = null;
+        let _searchAbortCtrl = null;
+
+        function renderSearchSuggestions(items, rawQuery, showRemoteLoader = false) {
+            const suggestionsBox = document.getElementById('search-suggestions');
+            suggestionsBox.innerHTML = '';
+
+            items.slice(0, 10).forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'suggestion-item';
+                const icon = item.type === 'RSK' ? 'fa-building-columns' : (item.type === 'Taluk' || item.type === 'Village/Town') ? 'fa-seedling' : 'fa-location-dot';
+                const badgeClass = item.type === 'RSK' ? 'rsk' : (item.type === 'Taluk' || item.type === 'Village/Town') ? 'taluk' : 'district';
+                const displayName = currentLang === 'kn' ? (item.name_kn || item.name) : item.name;
+                const subLabel = item.district && !displayName.toLowerCase().includes(item.district.toLowerCase()) ? ` <span style="font-size:0.7rem;color:var(--text-muted);font-weight:500;">· ${item.district}</span>` : '';
+                div.innerHTML = `
+                    <i class="fa-solid ${icon}" style="color:var(--primary);font-size:0.85rem;flex-shrink:0;"></i>
+                    <span style="font-weight:700;color:var(--text-main);">${displayName}${subLabel}</span>
+                    <span class="suggestion-badge ${badgeClass}">${item.type || 'Place'}</span>
+                `;
+                div.onclick = () => {
+                    document.getElementById('location-search').value = displayName;
+                    suggestionsBox.style.display = 'none';
+                    executeSearch(item.lat, item.lon, null, displayName);
+                };
+                suggestionsBox.appendChild(div);
+            });
+
+            if (items.length === 0 || showRemoteLoader) {
+                const safeQ = rawQuery.replace(/'/g, "\\'");
+                const hint = document.createElement('div');
+                hint.className = 'suggestion-item';
+                hint.onclick = () => searchLocation(rawQuery);
+                hint.innerHTML = showRemoteLoader
+                    ? `<i class="fa-solid fa-spinner fa-spin" style="color:var(--primary);"></i><span>Searching all Karnataka villages & towns for "<strong>${rawQuery}</strong>"...</span>`
+                    : `<i class="fa-solid fa-magnifying-glass" style="color:var(--primary);"></i><span>Search "<strong>${rawQuery}</strong>" across Karnataka...</span>`;
+                suggestionsBox.appendChild(hint);
+            }
+            suggestionsBox.style.display = 'block';
+        }
+
         function handleSearchInput(query) {
             const suggestionsBox = document.getElementById('search-suggestions');
+            if (_searchDebounceTimer) clearTimeout(_searchDebounceTimer);
+            if (_searchAbortCtrl) { try { _searchAbortCtrl.abort(); } catch(e){} }
+
             if (!query || query.trim().length < 1) {
                 suggestionsBox.style.display = 'none';
                 return;
             }
 
-            const q = query.trim().toLowerCase();
-            let matches = KARNATAKA_GEOCODER_DB.filter(item => 
-                item.name.toLowerCase().includes(q) || 
+            const rawQ = query.trim();
+            const q = rawQ.toLowerCase();
+            const localMatches = KARNATAKA_GEOCODER_DB.filter(item =>
+                item.name.toLowerCase().includes(q) ||
                 (item.name_kn && item.name_kn.includes(q)) ||
                 (item.district && item.district.toLowerCase().includes(q))
             );
 
-            if (matches.length > 0) {
-                suggestionsBox.innerHTML = '';
-                matches.slice(0, 10).forEach(item => {
-                    const div = document.createElement('div');
-                    div.className = 'suggestion-item';
-                    const icon = item.type === 'RSK' ? 'fa-building-columns' : item.type === 'Taluk' ? 'fa-seedling' : 'fa-location-dot';
-                    const badgeClass = item.type === 'RSK' ? 'rsk' : item.type === 'Taluk' ? 'taluk' : 'district';
-                    const displayName = currentLang === 'kn' ? item.name_kn : item.name;
-                    div.innerHTML = `
-                        <i class="fa-solid ${icon}" style="color:var(--primary);font-size:0.85rem;flex-shrink:0;"></i>
-                        <span style="font-weight:700;color:var(--text-main);">${displayName}</span>
-                        <span class="suggestion-badge ${badgeClass}">${item.type}</span>
-                    `;
-                    div.onclick = () => {
-                        document.getElementById('location-search').value = displayName;
-                        suggestionsBox.style.display = 'none';
-                        executeSearch(item.lat, item.lon, null, displayName);
-                    };
-                    suggestionsBox.appendChild(div);
-                });
-                suggestionsBox.style.display = 'block';
-            } else {
-                suggestionsBox.innerHTML = `
-                    <div class="suggestion-item" onclick="searchLocation('${query.replace(/'/g, "\\'")}')">
-                        <i class="fa-solid fa-magnifying-glass" style="color:var(--primary);"></i>
-                        <span>Search "<strong>${query}</strong>" across Karnataka...</span>
-                    </div>
-                `;
-                suggestionsBox.style.display = 'block';
+            renderSearchSuggestions(localMatches, rawQ, rawQ.length >= 2 && localMatches.length < 6);
+
+            if (rawQ.length >= 2) {
+                _searchDebounceTimer = setTimeout(async () => {
+                    try {
+                        _searchAbortCtrl = new AbortController();
+                        const res = await fetch(`/api/search-places/?q=${encodeURIComponent(rawQ)}`, { signal: _searchAbortCtrl.signal });
+                        if (!res.ok) return;
+                        const data = await res.json();
+                        const currentVal = (document.getElementById('location-search').value || '').trim().toLowerCase();
+                        if (currentVal !== q) return;
+
+                        const merged = [...localMatches];
+                        const seen = new Set(merged.map(m => m.name.toLowerCase()));
+                        (data.results || []).forEach(r => {
+                            const key = (r.name || '').toLowerCase();
+                            if (key && !seen.has(key)) {
+                                seen.add(key);
+                                merged.push(r);
+                            }
+                        });
+                        renderSearchSuggestions(merged, rawQ, false);
+                    } catch (e) {
+                        if (e.name !== 'AbortError') {
+                            renderSearchSuggestions(localMatches, rawQ, false);
+                        }
+                    }
+                }, 220);
             }
         }
 
@@ -2997,9 +3040,28 @@ body.dark-theme .ai-window-header{background:rgba(0,0,0,0.15)}
             return WATER_REGEX.test(t);
         }
 
-        function searchLocation(overrideQuery = null) {
-            const query = overrideQuery || document.getElementById('location-search').value;
+        async function searchLocation(overrideQuery = null) {
+            const query = (overrideQuery || document.getElementById('location-search').value || '').trim();
             if (!query) return;
+            const suggestionsBox = document.getElementById('search-suggestions');
+            if (suggestionsBox) suggestionsBox.style.display = 'none';
+
+            try {
+                const apiRes = await fetch(`/api/search-places/?q=${encodeURIComponent(query)}`);
+                if (apiRes.ok) {
+                    const apiData = await apiRes.json();
+                    if (apiData.results && apiData.results.length > 0) {
+                        const hit = apiData.results[0];
+                        const isWaterSearch = scanTextForWater(query) || scanTextForWater(hit.name);
+                        const label = isWaterSearch ? `🌊 ${hit.name}` : (currentLang === 'kn' ? (hit.name_kn || hit.name) : hit.name);
+                        executeSearch(hit.lat, hit.lon, null, label);
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.warn("PlaceSearch API fallback to Nominatim:", e);
+            }
+
             fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query + ', Karnataka, India')}`)
                 .then(res => res.json())
                 .then(data => {
@@ -3163,7 +3225,7 @@ body.dark-theme .ai-window-header{background:rgba(0,0,0,0.15)}
             {name: "Kelgeri Lake, Dharwad", name_kn: "ಕೆಳಗೆರೆ ಕೆರೆ, ಧಾರವಾಡ", lat: 15.4650, lon: 74.9800, radius_km: 1.0},
             {name: "Belagavi Fort Lake (Kote Kere)", name_kn: "ಕೋಟೆ ಕೆರೆ, ಬೆಳಗಾವಿ", lat: 15.8600, lon: 74.5200, radius_km: 0.8},
             {name: "Rakaskop Reservoir", name_kn: "ರಾಕಸಕೊಪ್ಪ ಜಲಾಶಯ", lat: 15.8200, lon: 74.3600, radius_km: 1.8},
-            {name: "Amanikere, Tumakuru", name_kn: "ಅಮಾನಿಕೆರೆ, ತುಮಕೂರು", lat: 13.3450, lon: 77.0850, radius_km: 1.8},
+            {name: "Amanikere, Tumakuru", name_kn: "ಅಮಾನಿಕೆರೆ, ತುಮಕೂರು", lat: 13.3480, lon: 77.0880, radius_km: 1.0},
             {name: "Begum Talab, Vijayapura", name_kn: "ಬೇಗಂ ತಲಾಬ್, ವಿಜಯಪುರ", lat: 16.8100, lon: 75.6800, radius_km: 1.1},
             {name: "Agastya Lake, Badami", name_kn: "ಅಗಸ್ತ್ಯ ತೀರ್ಥ ಕೆರೆ, ಬಾದಾಮಿ", lat: 15.9180, lon: 75.6850, radius_km: 0.7},
             {name: "Appan Kere, Kalaburagi", name_kn: "ಅಪ್ಪನ ಕೆರೆ, ಕಲಬುರಗಿ", lat: 17.3300, lon: 76.8450, radius_km: 0.8},

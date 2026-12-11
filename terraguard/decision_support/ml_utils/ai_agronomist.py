@@ -240,9 +240,9 @@ def generate_agronomist_reply(query, chat_history=None, farm_context=None, langu
             }
 
             models_to_try = [
-                'gemini-3.5-flash-lite',
                 'gemini-flash-lite-latest',
-                'gemini-flash-latest'
+                'gemini-3.5-flash-lite',
+                'gemini-3.5-flash'
             ]
             for m in models_to_try:
                 try:
@@ -252,16 +252,19 @@ def generate_agronomist_reply(query, chat_history=None, farm_context=None, langu
                         data=json.dumps(payload).encode("utf-8"),
                         headers={"Content-Type": "application/json"}
                     )
-                    with urllib.request.urlopen(req, timeout=8) as response:
+                    with urllib.request.urlopen(req, timeout=10) as response:
                         resp_json = json.loads(response.read().decode("utf-8"))
-                        reply = resp_json["candidates"][0]["content"]["parts"][0]["text"]
-                        return {
-                            "reply": reply,
-                            "source": f"Google Gemini ({m})",
-                            "language": lang
-                        }
+                        parts = resp_json.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                        text_chunks = [p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought") and p.get("text")]
+                        reply = "".join(text_chunks) if text_chunks else (parts[0].get("text", "") if parts else "")
+                        if reply:
+                            return {
+                                "reply": reply,
+                                "source": f"Google Gemini ({m})",
+                                "language": lang
+                            }
                 except urllib.error.HTTPError as http_err:
-                    if http_err.code in (400, 401, 403, 429):
+                    if http_err.code in (400, 401, 403):
                         break
                     continue
                 except Exception:

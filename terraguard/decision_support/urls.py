@@ -5,7 +5,7 @@ from .views import (
     YieldEstimatorAPI, ThermalHotspotsAPI,
     FertilizerCalcAPI, AgriPVModelerAPI, APMCMarketAPI, 
     CarbonCreditAPI, MachineryRentalAPI, PMFBYInsuranceAPI,
-    RaithaSahayakaAPI,
+    RaithaSahayakaAPI, PlaceSearchAPI,
     dashboard_view
 )
 
@@ -28,4 +28,5 @@ urlpatterns = [
     path('api/machinery-rental/', MachineryRentalAPI.as_view(), name='api_machinery_rental'),
     path('api/pmfby-insurance/', PMFBYInsuranceAPI.as_view(), name='api_pmfby_insurance'),
     path('api/raitha-sahayaka/', RaithaSahayakaAPI.as_view(), name='api_raitha_sahayaka'),
+    path('api/search-places/', PlaceSearchAPI.as_view(), name='api_search_places'),
 ]

@@ -71,7 +71,7 @@ class RecommendationAPI(APIView):
                 request.data.get(k) is not None
                 for k in ('rainfall', 'annual_rainfall_mm', 'soil_ph', 'ph', 'elevation')
             )
-            cache_key = f"recommend_v2:{round(lat, 2)}:{round(lon, 2)}:{lang}"
+            cache_key = f"recommend_v4:{round(lat, 2)}:{round(lon, 2)}:{lang}"
             if not custom_key and not has_custom_overrides:
                 cached_resp = _cache_get(cache_key)
                 if cached_resp is not None:
@@ -141,7 +141,7 @@ class RecommendationAPI(APIView):
 
             # ── 1. PRIMARY: Run Generative AI Crop Recs & Multi-Crop in parallel ─
             with ThreadPoolExecutor(max_workers=2) as pool:
-                fut_crops = pool.submit(generate_ai_crop_recommendations, crop_ctx, custom_gemini_key=custom_key, timeout=4.5)
+                fut_crops = pool.submit(generate_ai_crop_recommendations, crop_ctx, custom_gemini_key=custom_key, timeout=12.0)
                 fut_multicrop = pool.submit(generate_ai_multicrop_systems, crop_ctx, custom_gemini_key=custom_key, language=lang)
                 ai_crops = fut_crops.result()
                 multi_crop_systems = fut_multicrop.result()
@@ -2471,6 +2471,78 @@ class PestDiseaseAPI(APIView):
             "dosage_kn": "೦.೪ ಮಿಲಿ ಕೊರಾಜನ್ ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ ಬೆರೆಸಿ ಹೂ ಬಿಡುವಾಗ ಸಿಂಪಡಿಸಿ",
             "icon": "fa-drumstick-bite",
             "color": "#7e22ce"
+        },
+        {
+            "id": "coconut_blackheaded_caterpillar",
+            "category": "plantation_spices",
+            "category_name": "Plantation & Palms",
+            "category_name_kn": "ತೆಂಗು & ತೋಟಗಾರಿಕೆ",
+            "name": "Coconut Black-Headed Caterpillar & Eriophyid Mite (Opisina arenosella)",
+            "name_kn": "ತೆಂಗಿನ ಕಪ್ಪುತಲೆ ಹುಳು & ನುಸಿ ಪೀಡೆ (ಒಪಿಸಿನಾ)",
+            "crops": "Coconut Palms (Tumakuru, Hassan, Mandya, Mysuru, Coastal)",
+            "crops_kn": "ತೆಂಗು (ತುಮಕೂರು, ಹಾಸನ, ಮಂಡ್ಯ, ಮೈಸೂರು, ಕರಾವಳಿ)",
+            "reason": "Dry, warm weather triggers severe outbreaks of Opisina caterpillars feeding on the lower frond epidermis, leaving scorched dried leaves.",
+            "reason_kn": "ಬಿಸಿ ಮತ್ತು ಒಣ ಹವಾಮಾನದಲ್ಲಿ ಕಪ್ಪುತಲೆ ಹುಳುಗಳು ತೆಂಗಿನ ಗರಿಯ ಕೆಳಭಾಗವನ್ನು ತಿಂದು ಗರಿಗಳು ಸುಟ್ಟಂತೆ ಒಣಗಲು ಕಾರಣವಾಗುತ್ತವೆ.",
+            "trigger_detail": lambda t, h, r7, w, d: f"Warm dry spell ({t}°C, {h}% humidity, {r7}mm rain) accelerates Opisina caterpillar & mite spread in coconut belts.",
+            "trigger_detail_kn": lambda t, h, r7, w, d: f"ಬಿಸಿ ಒಣ ಹವೆ ({t}°C, {h}% ತೇವಾಂಶ) ತೆಂಗಿನ ಕಪ್ಪುತಲೆ ಹುಳು ಹರಡುವಿಕೆಯನ್ನು ಹೆಚ್ಚಿಸಿದೆ.",
+            "trigger": lambda t, h, r7, w, d: t >= 26 and h <= 72 and r7 <= 10,
+            "risk_high": lambda t, h, r7, w, d: t >= 30 and h <= 55 and r7 <= 3,
+            "bio_control": "Release parasitoids Goniozus nephantidis & Bracon brevicornis (10 cards/acre); apply Neem oil + Azadirachtin root feeding",
+            "bio_kn": "ಗೋನಿಯೋಜಸ್ ನೆಫಾಂಟಿಡಿಸ್ ಪರತಂತ್ರ ಜೀವಿ ಕಾರ್ಡ್‌ಗಳನ್ನು ಎಕರೆಗೆ ೧೦ ರಂತೆ ಕಟ್ಟಿ; ಬೇವಿನ ಬೇರು ಚಿಕಿತ್ಸೆ ನೀಡಿ",
+            "chemical": "Azadirachtin 1% (10ml/palm root-feeding) or Monocrotophos root-feeding on non-bearing palms",
+            "chemical_kn": "ಅಜಾಡಿರಾಕ್ಟಿನ್ 1% ಬೇರು ಚಿಕಿತ್ಸೆ ಅಥವಾ ಕ್ಲೋರಾಂಟ್ರಾನಿಲಿಪ್ರೋಲ್",
+            "dosage": "10 ml Azadirachtin 1% + 10 ml water via active root absorption; harvest nuts only after 45 days",
+            "dosage_kn": "೧೦ ಮಿಲಿ ಅಜಾಡಿರಾಕ್ಟಿನ್ + ೧೦ ಮಿಲಿ ನೀರು ಬೇರಿಗೆ ಕಟ್ಟಿ; ೪೫ ದಿನ ಕಾಯಿ ಕೊಯ್ಲು ಮಾಡಬೇಡಿ",
+            "icon": "fa-tree",
+            "color": "#d97706"
+        },
+        {
+            "id": "mango_hoppers_dry",
+            "category": "fruits_horticulture",
+            "category_name": "Fruits & Horticulture",
+            "category_name_kn": "ಹಣ್ಣುಗಳು & ತೋಟಗಾರಿಕೆ",
+            "name": "Mango Hopper & Blossom Thrips (Amritodus atkinsoni)",
+            "name_kn": "ಮಾವಿನ ಜಿಗಿ ಹುಳು & ಹೂವಿನ ಥ್ರಿಪ್ಸ್",
+            "crops": "Mango Orchards (Kolar, Ramanagara, Tumakuru, Chikkaballapur, Dharwad)",
+            "crops_kn": "ಮಾವು (ಕೋಲಾರ, ರಾಮನಗರ, ತುಮಕೂರು, ಚಿಕ್ಕಬಳ್ಳಾಪುರ)",
+            "reason": "Warm dry weather during panicle emergence causes mango hoppers to suck sap from flower stalks, secreting honeydew and causing heavy blossom drop.",
+            "reason_kn": "ಒಣ ಮತ್ತು ಬೆಚ್ಚನೆಯ ಹವೆಯಲ್ಲಿ ಮಾವಿನ ಜಿಗಿ ಹುಳುಗಳು ಹೂಗೊಂಚಲಿನ ರಸ ಹೀರಿ ಹೂವು ಉದುರುವಂತೆ ಮಾಡುತ್ತವೆ.",
+            "trigger_detail": lambda t, h, r7, w, d: f"Warm dry air ({t}°C, {h}% humidity) drives rapid hopper nymph buildup on mango panicles.",
+            "trigger_detail_kn": lambda t, h, r7, w, d: f"ಬೆಚ್ಚನೆಯ ಒಣ ಹವೆ ({t}°C, {h}% ತೇವಾಂಶ) ಮಾವಿನ ಜಿಗಿ ಹುಳು ಹೆಚ್ಚಳಕ್ಕೆ ಪೂರಕವಾಗಿದೆ.",
+            "trigger": lambda t, h, r7, w, d: 24 <= t <= 37 and h <= 70 and r7 <= 10,
+            "risk_high": lambda t, h, r7, w, d: t >= 28 and h <= 50 and r7 <= 3,
+            "bio_control": "Spray Metarhizium anisopliae (5g/L) or Neem oil 3ml/L on tree trunks and flower panicles before full bloom",
+            "bio_kn": "ಮೆಟಾರೈಜಿಯಂ (5g/L) ಅಥವಾ ಬೇವಿನ ಎಣ್ಣೆ 3ml/L ಅನ್ನು ಹೂ ಬಿಡುವ ಮುನ್ನ ಕಾಂಡ ಮತ್ತು ಹೂಗೊಂಚಲಿಗೆ ಸಿಂಪಡಿಸಿ",
+            "chemical": "Imidacloprid 17.8% SL (0.3ml/L) or Thiamethoxam 25% WG (0.25g/L) + Wettable Sulphur (2g/L)",
+            "chemical_kn": "ಇಮಿಡಾಕ್ಲೋಪ್ರಿಡ್ (0.3ml/L) ಅಥವಾ ಥಯಾಮೆಥಾಕ್ಸಮ್ + ಕರಗುವ ಗಂಧಕ",
+            "dosage": "0.3 ml Imidacloprid per liter water at panicle emergence; avoid spraying during peak midday bee pollination",
+            "dosage_kn": "೦.೩ ಮಿಲಿ ಇಮಿಡಾಕ್ಲೋಪ್ರಿಡ್ ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ ಬೆರೆಸಿ ಮುಂಜಾನೆ/ಸಂಜೆ ಸಿಂಪಡಿಸಿ",
+            "icon": "fa-bug",
+            "color": "#ea580c"
+        },
+        {
+            "id": "groundnut_leaf_miner",
+            "category": "pulses_oilseeds",
+            "category_name": "Pulses & Oilseeds",
+            "category_name_kn": "ದ್ವಿದಳ & ಎಣ್ಣೆಕಾಳು ಬೆಳೆಗಳು",
+            "name": "Groundnut Leaf Miner & Bud Necrosis Thrips (Aproaerema / PBND)",
+            "name_kn": "ಶೇಂಗಾ ಎಲೆ ಸುರಂಗ ಹುಳು & ಮೊಗ್ಗು ಕೊಳೆ ರೋಗ",
+            "crops": "Groundnut (Tumakuru, Chitradurga, Kolar, Pavagada, Ballari)",
+            "crops_kn": "ಶೇಂಗಾ / ನೆಲಗಡಲೆ (ತುಮಕೂರು, ಚಿತ್ರದುರ್ಗ, ಕೋಲಾರ, ಬಳ್ಳಾರಿ)",
+            "reason": "Hot dry spells favor thrips transmitting Peanut Bud Necrosis Virus and leaf miner larvae webbing leaflets together, turning fields burnt-brown.",
+            "reason_kn": "ಬಿಸಿ ಮತ್ತು ಒಣ ವಾತಾವರಣದಲ್ಲಿ ಥ್ರಿಪ್ಸ್ ನುಸಿ ಹಾಗೂ ಎಲೆ ಸುರಂಗ ಹುಳುಗಳು ಶೇಂಗಾ ಎಲೆಗಳನ್ನು ಸುಟ್ಟುಹೋದಂತೆ ಒಣಗಿಸುತ್ತವೆ.",
+            "trigger_detail": lambda t, h, r7, w, d: f"Hot dry conditions ({t}°C, {h}% humidity, {r7}mm rain) escalate groundnut thrips and leaf miner damage.",
+            "trigger_detail_kn": lambda t, h, r7, w, d: f"ಬಿಸಿ ಒಣ ಹವೆ ({t}°C, {h}% ತೇವಾಂಶ) ಶೇಂಗಾ ಥ್ರಿಪ್ಸ್ ಮತ್ತು ಎಲೆ ಹುಳು ಬಾಧೆಯನ್ನು ಹೆಚ್ಚಿಸಿದೆ.",
+            "trigger": lambda t, h, r7, w, d: 25 <= t <= 38 and h <= 72 and r7 <= 10,
+            "risk_high": lambda t, h, r7, w, d: t >= 29 and h <= 55 and r7 <= 3,
+            "bio_control": "Intercrop groundnut with Bajra/Jowar (4:1) as barrier against thrips; install blue sticky traps & light traps",
+            "bio_kn": "ಶೇಂಗಾದಲ್ಲಿ ಸಜ್ಜೆ/ಜೋಳವನ್ನು ಅಂತರಬೆಳೆಯಾಗಿ (4:1) ಬೆಳೆಸಿ; ನೀಲಿ ಅಂಟು ಬಲೆಗಳನ್ನು ಅಳವಡಿಸಿ",
+            "chemical": "Imidacloprid 17.8% SL (0.3ml/L) or Spinosad 45% SC (0.3ml/L)",
+            "chemical_kn": "ಇಮಿಡಾಕ್ಲೋಪ್ರಿಡ್ (0.3ml/L) ಅಥವಾ ಸ್ಪಿನೋಸಾಡ್",
+            "dosage": "0.3 ml Imidacloprid per liter water at 20 and 35 days after sowing",
+            "dosage_kn": "೦.೩ ಮಿಲಿ ಇಮಿಡಾಕ್ಲೋಪ್ರಿಡ್ ಪ್ರತಿ ಲೀಟರ್ ನೀರಿಗೆ ಬೆರೆಸಿ ಬಿತ್ತನೆ ನಂತರ ೨೦ ಮತ್ತು ೩೫ ನೇ ದಿನ ಸಿಂಪಡಿಸಿ",
+            "icon": "fa-seedling",
+            "color": "#ca8a04"
         }
     ]
 
@@ -2501,8 +2573,10 @@ class PestDiseaseAPI(APIView):
                 "nearest_shops": []
             })
 
-        cache_key = f'pest_{round(lat,2)}_{round(lon,2)}'
-        cached = _cache_get(cache_key)
+        lang = request.data.get('language', 'en') or 'en'
+        custom_key = request.data.get('gemini_api_key') or request.headers.get('X-Gemini-Key') or None
+        cache_key = f'pest_v4_{round(lat,2)}_{round(lon,2)}_{lang}'
+        cached = None if custom_key else _cache_get(cache_key)
         if cached:
             return Response(cached)
 
@@ -2554,20 +2628,58 @@ class PestDiseaseAPI(APIView):
             'wind_speed': round(wind_s, 1),
             'dew_point': round(dew, 1),
         }
-        lang = request.data.get('language', 'en')
-        custom_key = request.data.get('gemini_api_key') or request.headers.get('X-Gemini-Key') or None
-
-        ai_pests = generate_ai_pest_detections(weather_ctx, custom_gemini_key=custom_key, timeout=5.5)
+        ai_pests = generate_ai_pest_detections(weather_ctx, custom_gemini_key=custom_key, timeout=12.0)
         detected = []
         is_ai_pests = False
 
-        if ai_pests is not None and isinstance(ai_pests, list):
-            is_ai_pests = True
-            detected = ai_pests
-        else:
-            # Fallback to 42-rule deterministic engine
+        if ai_pests and isinstance(ai_pests, list):
+            valid_ai_pests = [p for p in ai_pests if isinstance(p, dict) and p.get('name')]
+            if valid_ai_pests:
+                is_ai_pests = True
+                detected = valid_ai_pests
+
+        if not detected:
+            # Fallback to 42-rule deterministic engine calibrated by Karnataka district agro-zone
+            dist_lower = (geo_check.get('district') or '').lower()
+            _MALNAD_COASTAL = {
+                'kodagu', 'chikkamagaluru', 'hassan', 'shivamogga',
+                'uttara kannada', 'dakshina kannada', 'udupi'
+            }
+            _NORTH_PLAINS = {
+                'belagavi', 'bagalkot', 'vijayapura', 'kalaburagi', 'raichur',
+                'ballari', 'vijayanagara', 'koppal', 'yadgir', 'bidar',
+                'gadag', 'dharwad', 'haveri'
+            }
+            _SOUTH_EAST_MAIDAN = {
+                'tumakuru', 'kolar', 'chikkaballapur', 'bengaluru urban',
+                'bengaluru rural', 'ramanagara', 'mandya', 'mysuru', 'chamarajanagar'
+            }
+            _COFFEE_SPICE_RULES = {'coffee_rust', 'coffee_borer', 'cardamom_azhukal', 'pepper_quickwilt'}
+            _COASTAL_MALNAD_RULES = {'koleroga', 'areca_yld', 'cashew_tmb', 'rhizome_rot', 'ginger_bacterial_wilt', 'betel_footrot'}
+            _COCONUT_MAIDAN_RULES = {'coconut_blackheaded_caterpillar', 'coconut_budrot', 'mango_hoppers_dry', 'mango_powdery_anthracnose'}
+            _DRYLAND_NORTH_RULES = {
+                'cotton_bollworm', 'cotton_bacterial_blight', 'cotton_grey_mildew',
+                'jowar_grain_mold', 'chickpea_wilt', 'redgram_fusarium_wilt',
+                'redgram_smd', 'pomegranate_telya', 'pomegranate_borer_wilt',
+                'chilli_murda_complex', 'chilli_anthracnose'
+            }
+            _GROUNDNUT_BELT_RULES = {'groundnut_leaf_miner', 'groundnut_tikka'}
+
             for rule in self.PEST_RULES:
                 try:
+                    rid = rule['id']
+                    if rid in _COFFEE_SPICE_RULES and dist_lower not in _MALNAD_COASTAL:
+                        continue
+                    if rid in _COASTAL_MALNAD_RULES and dist_lower in (_NORTH_PLAINS | _SOUTH_EAST_MAIDAN):
+                        continue
+                    if rid in _COCONUT_MAIDAN_RULES and dist_lower in _NORTH_PLAINS:
+                        continue
+                    if rid in _DRYLAND_NORTH_RULES and dist_lower in (_MALNAD_COASTAL | _SOUTH_EAST_MAIDAN):
+                        continue
+                    if rid in _GROUNDNUT_BELT_RULES and dist_lower in _MALNAD_COASTAL:
+                        continue
+                    if rid == 'tomato_tolcv_pinworm' and dist_lower in _MALNAD_COASTAL:
+                        continue
                     if rule['trigger'](temp, humidity, rain_7d, wind_s, dew):
                         is_high = rule['risk_high'](temp, humidity, rain_7d, wind_s, dew)
                         td = rule.get('trigger_detail')
@@ -2892,3 +3004,106 @@ class RaithaSahayakaAPI(APIView):
                 "source": "Raitha Sahayaka System",
                 "error": str(e)
             }, status=200)
+
+
+# 18. Karnataka Place & Village Live Search API (Local 230+ Towns + Open-Meteo Geocoding + OSM Nominatim)
+class PlaceSearchAPI(APIView):
+    authentication_classes = []
+    permission_classes = []
+
+    def get(self, request):
+        q = (request.GET.get('q') or '').strip()
+        if not q:
+            return Response({"query": "", "count": 0, "results": []})
+
+        q_lower = q.lower()
+        cache_key = f"place_search_v1:{q_lower}"
+        cached = _cache_get(cache_key)
+        if cached is not None:
+            return Response(cached)
+
+        from .ml_utils.geo_validator import KARNATAKA_TOWNS
+        import requests as req_lib
+
+        results = []
+        seen_coords = set()
+        seen_names = set()
+
+        def _add_hit(name, name_kn, district, p_type, lat, lon, source):
+            coord_key = (round(float(lat), 2), round(float(lon), 2))
+            norm_name = (name or '').strip().lower()
+            if not norm_name or coord_key in seen_coords or norm_name in seen_names:
+                return
+            seen_coords.add(coord_key)
+            seen_names.add(norm_name)
+            results.append({
+                "name": name,
+                "name_kn": name_kn or name,
+                "district": district or "Karnataka",
+                "type": p_type,
+                "lat": round(float(lat), 4),
+                "lon": round(float(lon), 4),
+                "source": source,
+            })
+
+        # 1. Instant local match across 230+ Karnataka towns & taluks (prefix matches first)
+        prefix_hits = []
+        sub_hits = []
+        for t in KARNATAKA_TOWNS:
+            t_name = t["name"].lower()
+            t_kn = t.get("name_kn", "")
+            t_dist = t.get("district", "").lower()
+            if t_name.startswith(q_lower) or t_kn.startswith(q):
+                prefix_hits.append(t)
+            elif q_lower in t_name or q in t_kn or q_lower in t_dist:
+                sub_hits.append(t)
+
+        for t in (prefix_hits + sub_hits)[:10]:
+            _add_hit(t["name"], t.get("name_kn", t["name"]), t.get("district", "Karnataka"), "Taluk", t["lat"], t["lon"], "local")
+
+        # 2. Live Open-Meteo Geocoding API (covers thousands of Karnataka villages & towns)
+        if len(q) >= 2 and len(results) < 8:
+            try:
+                om_url = f"https://geocoding-api.open-meteo.com/v1/search?name={req_lib.utils.quote(q)}&count=15&language=en&format=json"
+                r_om = req_lib.get(om_url, headers={"User-Agent": "TerraGuard/1.0"}, timeout=3.0)
+                if r_om.status_code == 200:
+                    for item in r_om.json().get("results", []) or []:
+                        if item.get("country_code") != "IN":
+                            continue
+                        lat_v = item.get("latitude")
+                        lon_v = item.get("longitude")
+                        admin1 = (item.get("admin1") or "").lower()
+                        if lat_v is None or lon_v is None:
+                            continue
+                        if "karnataka" in admin1 or (11.4 <= float(lat_v) <= 18.6 and 74.05 <= float(lon_v) <= 78.65):
+                            dist_label = item.get("admin2") or item.get("admin1") or "Karnataka"
+                            _add_hit(item.get("name", q), item.get("name", q), dist_label, "Village/Town", lat_v, lon_v, "open-meteo")
+            except Exception as e:
+                print(f"PlaceSearch Open-Meteo error: {e}")
+
+        # 3. OpenStreetMap Nominatim fallback (restricted to Karnataka bounding box)
+        if len(q) >= 3 and len(results) < 5:
+            try:
+                nom_url = (
+                    f"https://nominatim.openstreetmap.org/search?format=json"
+                    f"&countrycodes=in&viewbox=74.05,18.6,78.65,11.4&bounded=1&limit=6"
+                    f"&q={req_lib.utils.quote(q + ', Karnataka')}"
+                )
+                r_nom = req_lib.get(nom_url, headers={"User-Agent": "TerraGuard/1.0 (Karnataka Agro-Telemetry)"}, timeout=3.5)
+                if r_nom.status_code == 200:
+                    for item in r_nom.json() or []:
+                        lat_v = float(item["lat"])
+                        lon_v = float(item["lon"])
+                        if not (11.4 <= lat_v <= 18.6 and 74.05 <= lon_v <= 78.65):
+                            continue
+                        disp = item.get("display_name", "")
+                        short_name = item.get("name") or disp.split(",")[0].strip()
+                        parts = [p.strip() for p in disp.split(",")]
+                        dist_label = parts[1] if len(parts) > 1 else "Karnataka"
+                        _add_hit(short_name, short_name, dist_label, "Place", lat_v, lon_v, "nominatim")
+            except Exception as e:
+                print(f"PlaceSearch Nominatim error: {e}")
+
+        payload = {"query": q, "count": len(results[:12]), "results": results[:12]}
+        _cache_set(cache_key, payload)
+        return Response(payload)

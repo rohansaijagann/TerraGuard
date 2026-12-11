@@ -62,23 +62,25 @@ def _extract_json_array(text):
 
 import time as _time
 
-_KEY_COOLDOWN = {}  # key_prefix -> expiry_timestamp
+_KEY_COOLDOWN = {}    # key_prefix -> expiry_timestamp (auth errors only)
+_MODEL_COOLDOWN = {}  # (key_prefix, model) -> expiry_timestamp (429/503)
 _PREFERRED_MODEL = None
 
-def _call_gemini_api(payload, gemini_key, timeout=4.0):
-    """Tries active Gemini models with fast circuit-breaking on auth/quota errors."""
+def _call_gemini_api(payload, gemini_key, timeout=12.0):
+    """Tries active Gemini models with per-model cooldowns so one 429/503 never blocks healthy models."""
     global _PREFERRED_MODEL
     if not gemini_key:
         return None
 
+    now = _time.time()
     key_id = gemini_key[:12]
-    if _KEY_COOLDOWN.get(key_id, 0) > _time.time():
+    if _KEY_COOLDOWN.get(key_id, 0) > now:
         return None
 
     base_models = [
-        'gemini-3.5-flash-lite',
         'gemini-flash-lite-latest',
-        'gemini-flash-latest',
+        'gemini-3.5-flash-lite',
+        'gemini-3.5-flash',
     ]
     if _PREFERRED_MODEL and _PREFERRED_MODEL in base_models:
         models = [_PREFERRED_MODEL] + [m for m in base_models if m != _PREFERRED_MODEL]
@@ -86,34 +88,47 @@ def _call_gemini_api(payload, gemini_key, timeout=4.0):
         models = base_models
 
     for m in models:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={gemini_key}"
-            req = urllib.request.Request(
-                url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"}
-            )
-            with urllib.request.urlopen(req, timeout=timeout) as response:
-                resp_json = json.loads(response.read().decode("utf-8"))
-                text = resp_json["candidates"][0]["content"]["parts"][0]["text"]
-                _PREFERRED_MODEL = m
-                return text
-        except urllib.error.HTTPError as e:
-            if e.code in (401, 403, 429):
-                # Quota/auth failure applies across models for this key — short cooldown
-                _KEY_COOLDOWN[key_id] = _time.time() + 45
-                return None
-            if e.code == 400:
-                return None
+        if _MODEL_COOLDOWN.get((key_id, m), 0) > now:
             continue
-        except Exception:
-            continue
+        attempts = 2 if m == 'gemini-flash-lite-latest' else 1
+        for attempt in range(attempts):
+            try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={gemini_key}"
+                req = urllib.request.Request(
+                    url,
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json"}
+                )
+                with urllib.request.urlopen(req, timeout=timeout) as response:
+                    resp_json = json.loads(response.read().decode("utf-8"))
+                    parts = resp_json.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                    text_chunks = [p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought") and p.get("text")]
+                    text = "".join(text_chunks) if text_chunks else (parts[0].get("text", "") if parts else "")
+                    if text:
+                        _PREFERRED_MODEL = m
+                        return text
+            except urllib.error.HTTPError as e:
+                if e.code in (401, 403):
+                    _KEY_COOLDOWN[key_id] = now + 60
+                    return None
+                if e.code == 503 and attempt + 1 < attempts:
+                    _time.sleep(0.4)
+                    continue
+                if e.code in (429, 503):
+                    if m != 'gemini-flash-lite-latest':
+                        _MODEL_COOLDOWN[(key_id, m)] = now + 30
+                    break
+                if e.code == 400:
+                    return None
+                break
+            except Exception:
+                break
     return None
 
 # ══════════════════════════════════════════════════════════════════════════════
 # 1. DYNAMIC AI CROP RECOMMENDATIONS (Primary: Gemini -> Fallback: AHP)
 # ══════════════════════════════════════════════════════════════════════════════
-def generate_ai_crop_recommendations(crop_ctx, custom_gemini_key=None, timeout=6.0):
+def generate_ai_crop_recommendations(crop_ctx, custom_gemini_key=None, timeout=12.0):
     """
     Asks Gemini AI to dynamically recommend optimal crops & trees for given farm telemetry.
     Returns parsed list of species dicts if successful, or None if fallback should take over.
@@ -158,7 +173,7 @@ Return RAW JSON ARRAY only."""
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.25,
-            "maxOutputTokens": 1800,
+            "maxOutputTokens": 4096,
             "responseMimeType": "application/json"
         }
     }
@@ -178,7 +193,7 @@ Return RAW JSON ARRAY only."""
 # ══════════════════════════════════════════════════════════════════════════════
 # 2. DYNAMIC AI PEST & DISEASE DETECTIONS (Primary: Gemini -> Fallback: 42 Rules)
 # ══════════════════════════════════════════════════════════════════════════════
-def generate_ai_pest_detections(weather_ctx, custom_gemini_key=None, timeout=5.5):
+def generate_ai_pest_detections(weather_ctx, custom_gemini_key=None, timeout=12.0):
     """
     Asks Gemini AI to dynamically identify real-time active plant disease & insect pest risks
     triggered by live micro-climate conditions in Karnataka.
@@ -196,14 +211,22 @@ def generate_ai_pest_detections(weather_ctx, custom_gemini_key=None, timeout=5.5
     wind = weather_ctx.get("wind_speed", 10.0)
     dew = weather_ctx.get("dew_point", 20.0)
 
-    prompt = f"""You are a senior plant pathologist at UAS Bangalore & Dharwad.
+    prompt = f"""You are a senior plant pathologist & entomologist at UAS Bangalore & UAS Dharwad.
 Analyze these live micro-climate conditions in Karnataka:
-- Location: {loc_name} ({district})
+- Location: {loc_name} ({district} District, Karnataka)
 - Current Temp: {temp}°C | Relative Humidity: {humidity}% | 7-Day Rainfall: {rain_7d} mm | Wind: {wind} km/h | Dew Point: {dew}°C
 
-Identify 2 to 4 active fungal, bacterial, or insect pest risks in Karnataka triggered by these exact conditions.
-If conditions are calm and dry with low humidity, return an empty array [].
-Otherwise return a valid JSON array of objects with this schema:
+CRITICAL LOCATION FILTER:
+ONLY identify 2 to 3 pests/diseases on crops ACTUALLY cultivated in {district} District, Karnataka:
+- Dry/Northern Karnataka plains (Belagavi, Bagalkot, Vijayapura, Kalaburagi, Raichur, Ballari, Koppal, Yadgir, Gadag, Bidar): focus on Sugarcane, Cotton, Jowar, Toor Dal, Chickpea, Maize, Chilli, Pomegranate, Groundnut, Onion, Sunflower. NEVER include Coffee, Cardamom, Black Pepper, or Arecanut.
+- Central/Southern Maidan (Tumakuru, Kolar, Chikkaballapur, Mandya, Mysuru, Ramanagara, Chitradurga, Davanagere, Bengaluru): focus on Ragi, Coconut, Groundnut, Tomato, Mango, Banana, Paddy, Maize, Chilli, Mulberry. NEVER include Coffee or Cardamom.
+- Malenadu & Coastal (Kodagu, Chikkamagaluru, Hassan, Shivamogga, Uttara Kannada, Dakshina Kannada, Udupi): focus on Coffee, Arecanut, Black Pepper, Cardamom, Paddy, Ginger, Coconut, Cashew.
+
+Weather Calibration:
+- If WARM & DRY (humidity <60% or rain <5mm): focus on dry-season sucking pests, thrips, mites, whiteflies, borers & wilts active in {district}.
+- If HUMID & WET (humidity >=70% or rain >=8mm): focus on fungal & bacterial blights/rots active in {district}.
+
+Return a concise JSON array of 2 to 3 objects (keep each field brief) with this schema:
 [
   {{
     "id": "disease_unique_slug",
@@ -235,7 +258,7 @@ Return RAW JSON ARRAY only."""
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.25,
-            "maxOutputTokens": 2048,
+            "maxOutputTokens": 4096,
             "responseMimeType": "application/json"
         }
     }
@@ -701,13 +724,13 @@ Return RAW JSON ARRAY only."""
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.25,
-            "maxOutputTokens": 1950,
+            "maxOutputTokens": 4096,
             "responseMimeType": "application/json"
         }
     }
 
     try:
-        raw_text = _call_gemini_api(payload, gemini_key, timeout=5.5)
+        raw_text = _call_gemini_api(payload, gemini_key, timeout=12.0)
         if raw_text:
             models = _extract_json_array(raw_text)
             if isinstance(models, list) and len(models) >= 1:

@@ -102,7 +102,7 @@ KARNATAKA_WATER_BODIES = [
     {"name": "Rakaskop Reservoir (Markandeya River)", "name_kn": "ರಾಕಸಕೊಪ್ಪ ಜಲಾಶಯ", "district": "Belagavi", "lat": 15.8200, "lon": 74.3600, "radius_km": 1.8},
 
     # ── E. NORTH & CENTRAL KARNATAKA DISTRICT LAKES ──
-    {"name": "Amanikere (Tumakuru Mega Lake)", "name_kn": "ಅಮಾನಿಕೆರೆ (ತುಮಕೂರು)", "district": "Tumakuru", "lat": 13.3450, "lon": 77.0850, "radius_km": 1.8},
+    {"name": "Amanikere (Tumakuru Mega Lake)", "name_kn": "ಅಮಾನಿಕೆರೆ (ತುಮಕೂರು)", "district": "Tumakuru", "lat": 13.3480, "lon": 77.0880, "radius_km": 1.0},
     {"name": "Begum Talab (Vijayapura)", "name_kn": "ಬೇಗಂ ತಲಾಬ್ (ವಿಜಯಪುರ)", "district": "Vijayapura", "lat": 16.8100, "lon": 75.6800, "radius_km": 1.1},
     {"name": "Bhutnal Tank (Vijayapura)", "name_kn": "ಭೂತನಾಳ ಕೆರೆ (ವಿಜಯಪುರ)", "district": "Vijayapura", "lat": 16.8500, "lon": 75.7600, "radius_km": 1.2},
     {"name": "Agastya Lake (Badami Caves)", "name_kn": "ಅಗಸ್ತ್ಯ ತೀರ್ಥ ಕೆರೆ (ಬಾದಾಮಿ)", "district": "Bagalkot", "lat": 15.9180, "lon": 75.6850, "radius_km": 0.7},
@@ -358,7 +358,27 @@ KARNATAKA_TOWNS = [
     {"name": "Bhalki", "name_kn": "ಭಾಲ್ಕಿ", "district": "Bidar", "lat": 18.0400, "lon": 77.2200},
     {"name": "Aurad", "name_kn": "ಔರಾದ್", "district": "Bidar", "lat": 18.2500, "lon": 77.4300},
     {"name": "Kamalnagar", "name_kn": "ಕಮಲನಗರ", "district": "Bidar", "lat": 18.2300, "lon": 77.2000},
-    {"name": "Chitguppa", "name_kn": "ಚಿಟಗುಪ್ಪ", "district": "Bidar", "lat": 17.6900, "lon": 77.2200}
+    {"name": "Chitguppa", "name_kn": "ಚಿಟಗುಪ್ಪ", "district": "Bidar", "lat": 17.6900, "lon": 77.2200},
+
+    # Prominent Rural Agricultural Belts, Hoblis & Regional Hubs across Karnataka
+    {"name": "Gokarna", "name_kn": "ಗೋಕರ್ಣ", "district": "Uttara Kannada", "lat": 14.5479, "lon": 74.3188},
+    {"name": "Murudeshwar", "name_kn": "ಮುರುಡೇಶ್ವರ", "district": "Uttara Kannada", "lat": 14.0942, "lon": 74.4845},
+    {"name": "Kollur", "name_kn": "ಕೊಲ್ಲೂರು", "district": "Udupi", "lat": 13.8639, "lon": 74.8147},
+    {"name": "Dharmasthala", "name_kn": "ಧರ್ಮಸ್ಥಳ", "district": "Dakshina Kannada", "lat": 12.9522, "lon": 75.3811},
+    {"name": "Subramanya (Kukke)", "name_kn": "ಕುಕ್ಕೆ ಸುಬ್ರಹ್ಮಣ್ಯ", "district": "Dakshina Kannada", "lat": 12.6626, "lon": 75.6164},
+    {"name": "Kudremukh", "name_kn": "ಕುದುರೆಮುಖ", "district": "Chikkamagaluru", "lat": 13.2167, "lon": 75.2500},
+    {"name": "Kemmangundi", "name_kn": "ಕೆಮ್ಮಣ್ಣುಗುಂಡಿ", "district": "Chikkamagaluru", "lat": 13.5492, "lon": 75.7564},
+    {"name": "Talakaveri", "name_kn": "ತಲಕಾವೇರಿ", "district": "Kodagu", "lat": 12.3853, "lon": 75.4911},
+    {"name": "Bylakuppe", "name_kn": "ಬೈಲಕುಪ್ಪೆ", "district": "Mysuru", "lat": 12.4086, "lon": 75.9936},
+    {"name": "Shravanabelagola", "name_kn": "ಶ್ರವಣಬೆಳಗೊಳ", "district": "Hassan", "lat": 12.8576, "lon": 76.4877},
+    {"name": "Melukote", "name_kn": "ಮೇಲುಕೋಟೆ", "district": "Mandya", "lat": 12.6606, "lon": 76.6472},
+    {"name": "Bannur", "name_kn": "ಬನ್ನೂರು", "district": "Mysuru", "lat": 12.3333, "lon": 76.8667},
+    {"name": "Nandi Hills", "name_kn": "ನಂದಿ ಬೆಟ್ಟ", "district": "Chikkaballapur", "lat": 13.3702, "lon": 77.6835},
+    {"name": "Hampi", "name_kn": "ಹಂಪಿ", "district": "Vijayanagara", "lat": 15.3350, "lon": 76.4600},
+    {"name": "Pattadakal", "name_kn": "ಪಟ್ಟದಕಲ್ಲು", "district": "Bagalkot", "lat": 15.9489, "lon": 75.8167},
+    {"name": "Aihole", "name_kn": "ಐಹೊಳೆ", "district": "Bagalkot", "lat": 16.0189, "lon": 75.8825},
+    {"name": "Annigeri", "name_kn": "ಅಣ್ಣಿಗೇರಿ", "district": "Dharwad", "lat": 15.4250, "lon": 75.4333},
+    {"name": "Bankapura", "name_kn": "ಬಂಕಾಪುರ", "district": "Haveri", "lat": 14.9167, "lon": 75.2667}
 ]
 
 # ══ 3. DYNAMIC WATER KEYWORDS SCANNER (Word-Boundary & Town Safe) ══
