@@ -580,13 +580,14 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 10px
+            gap: 12px
         }
 
         .species-title {
             display: flex;
             align-items: center;
             gap: 11px;
+            flex: 1;
             min-width: 0
         }
 
@@ -612,14 +613,17 @@
         }
 
         .species-name {
-            font-weight: 800;
-            font-size: 0.95rem;
+            font-weight: 700;
+            font-size: 0.96rem;
+            line-height: 1.28;
             color: var(--text-main);
             margin: 0;
-            letter-spacing: -0.02em;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis
+            letter-spacing: 0.005em;
+            white-space: normal;
+            overflow-wrap: break-word;
+            word-break: break-word;
+            -webkit-font-smoothing: antialiased;
+            text-rendering: optimizeLegibility
         }
 
         .species-type {
@@ -3297,8 +3301,11 @@
             justify-content: center;
             font-size: 0.72rem;
             font-weight: 800;
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
             color: var(--text-main);
-            letter-spacing: -0.02em;
+            letter-spacing: 0;
+            -webkit-font-smoothing: antialiased;
         }
 
         .score-ring-text .score-pct {
@@ -6467,7 +6474,7 @@
                             <div class="rec-header">
                                 <div class="species-title">
                                     <div class="species-icon ${iconClass}"><i class="fa-solid ${icon}"></i></div>
-                                    <div>
+                                    <div style="flex:1;min-width:0;">
                                         <h3 class="species-name">${getSpeciesDisplayName(rec.species, currentLang)}</h3>
                                         <span class="species-type">${rec.type === 'Tree' ? i18n[currentLang]['filter_trees'] : i18n[currentLang]['filter_crops']}</span>
                                     </div>
@@ -7341,13 +7348,13 @@
 
                             <div style="display:flex;flex-direction:column;gap:8px;">
                                 ${(Array.isArray(data.contingency_crops) && data.contingency_crops.length > 0 ? data.contingency_crops : [
-                                    { emoji: '🌾', name: currentLang === 'kn' ? 'ರಾಗಿ (GPU-28 / ಇಂದಾಫ್-೯)' : 'Finger Millet / Ragi (GPU-28)', badge: currentLang === 'kn' ? '೨೮ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ' : '28d Rainless Survival', badge_color: '#10b981', detail: currentLang === 'kn' ? 'ನೀರಿನ ಉಳಿತಾಯ: ೬೫% • ಆಳವಾದ ಬೇರುಗಳಿಂದ ತೇವಾಂಶ ಹೀರುವಿಕೆ' : 'Water Savings: 65% • High drought survival via deep root system & silicon cell walls.', net_margin: '₹35,000 / ac' },
-                                    { emoji: '🌿', name: currentLang === 'kn' ? 'ಸಜ್ಜೆ & ನವಣೆ (ಸಿರಿಧಾನ್ಯ)' : 'Pearl Millet / Bajra & Fox-Millet', badge: currentLang === 'kn' ? '೩೫ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ' : '35d Rainless Survival', badge_color: '#38bdf8', detail: currentLang === 'kn' ? 'ನೀರಿನ ಉಳಿತಾಯ: ೭೫% • ಕೇವಲ ೨೫೦-೩೦೦ ಮಿಮೀ ಮಳೆಯಲ್ಲಿ ಅಧಿಕ ಫಸಲು' : 'Water Savings: 75% • Thrives on just 250-300mm rain with high heat tolerance.', net_margin: '₹28,000 / ac' },
-                                    { emoji: '🌱', name: currentLang === 'kn' ? 'ಹುರುಳಿ & ಅಲಸಂದಿ (ದ್ವಿದಳ ಧಾನ್ಯ)' : 'Horse Gram & Cowpea', badge: currentLang === 'kn' ? '೪೨ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ' : '42d Rainless Survival', badge_color: '#f59e0b', detail: currentLang === 'kn' ? 'ನೀರಿನ ಉಳಿತಾಯ: ೮೨% • ಮಣ್ಣಿನ ತೇವಾಂಶ ಲಾಕ್ ಮಾಡುವ ನೈಸರ್ಗಿಕ ಹಸಿರೆಲೆ ಹೊದಿಕೆ' : 'Water Savings: 82% • Emergency catch crop, living moisture mulch & N-fixing.', net_margin: '₹22,000 / ac' },
-                                    { emoji: '🌳', name: currentLang === 'kn' ? 'ನುಗ್ಗೆ & ಹೆಬ್ಬೇವು (ಕೃಷಿ ಅರಣ್ಯ)' : 'Drumstick (Moringa) & Melia Dubia', badge: currentLang === 'kn' ? '೬೦+ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ' : '60d+ Deep Taproot', badge_color: '#c084fc', detail: currentLang === 'kn' ? 'ವಾರದ ನಗದು ಆದಾಯ • ಶೂನ್ಯ ನೀರಾವರಿಯಲ್ಲೂ ಆಳವಾದ ಉಪಮಣ್ಣಿನ ನೀರಿನ ಹೀರುವಿಕೆ' : 'Weekly cashflow • Zero irrigation needed once taproots reach subsoil aquifer.', net_margin: '₹75,000 / ac' }
-                                ]).map(crop => {
-                                    const cColor = crop.badge_color || '#10b981';
-                                    return `
+                        { emoji: '🌾', name: currentLang === 'kn' ? 'ರಾಗಿ (GPU-28 / ಇಂದಾಫ್-೯)' : 'Finger Millet / Ragi (GPU-28)', badge: currentLang === 'kn' ? '೨೮ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ' : '28d Rainless Survival', badge_color: '#10b981', detail: currentLang === 'kn' ? 'ನೀರಿನ ಉಳಿತಾಯ: ೬೫% • ಆಳವಾದ ಬೇರುಗಳಿಂದ ತೇವಾಂಶ ಹೀರುವಿಕೆ' : 'Water Savings: 65% • High drought survival via deep root system & silicon cell walls.', net_margin: '₹35,000 / ac' },
+                        { emoji: '🌿', name: currentLang === 'kn' ? 'ಸಜ್ಜೆ & ನವಣೆ (ಸಿರಿಧಾನ್ಯ)' : 'Pearl Millet / Bajra & Fox-Millet', badge: currentLang === 'kn' ? '೩೫ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ' : '35d Rainless Survival', badge_color: '#38bdf8', detail: currentLang === 'kn' ? 'ನೀರಿನ ಉಳಿತಾಯ: ೭೫% • ಕೇವಲ ೨೫೦-೩೦೦ ಮಿಮೀ ಮಳೆಯಲ್ಲಿ ಅಧಿಕ ಫಸಲು' : 'Water Savings: 75% • Thrives on just 250-300mm rain with high heat tolerance.', net_margin: '₹28,000 / ac' },
+                        { emoji: '🌱', name: currentLang === 'kn' ? 'ಹುರುಳಿ & ಅಲಸಂದಿ (ದ್ವಿದಳ ಧಾನ್ಯ)' : 'Horse Gram & Cowpea', badge: currentLang === 'kn' ? '೪೨ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ' : '42d Rainless Survival', badge_color: '#f59e0b', detail: currentLang === 'kn' ? 'ನೀರಿನ ಉಳಿತಾಯ: ೮೨% • ಮಣ್ಣಿನ ತೇವಾಂಶ ಲಾಕ್ ಮಾಡುವ ನೈಸರ್ಗಿಕ ಹಸಿರೆಲೆ ಹೊದಿಕೆ' : 'Water Savings: 82% • Emergency catch crop, living moisture mulch & N-fixing.', net_margin: '₹22,000 / ac' },
+                        { emoji: '🌳', name: currentLang === 'kn' ? 'ನುಗ್ಗೆ & ಹೆಬ್ಬೇವು (ಕೃಷಿ ಅರಣ್ಯ)' : 'Drumstick (Moringa) & Melia Dubia', badge: currentLang === 'kn' ? '೬೦+ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ' : '60d+ Deep Taproot', badge_color: '#c084fc', detail: currentLang === 'kn' ? 'ವಾರದ ನಗದು ಆದಾಯ • ಶೂನ್ಯ ನೀರಾವರಿಯಲ್ಲೂ ಆಳವಾದ ಉಪಮಣ್ಣಿನ ನೀರಿನ ಹೀರುವಿಕೆ' : 'Weekly cashflow • Zero irrigation needed once taproots reach subsoil aquifer.', net_margin: '₹75,000 / ac' }
+                    ]).map(crop => {
+                        const cColor = crop.badge_color || '#10b981';
+                        return `
                                     <div style="background:var(--bg-filter);border-radius:var(--radius-md);padding:10px;border:1px solid var(--border-light);display:flex;align-items:center;justify-content:space-between;gap:10px;">
                                         <div style="min-width:0;flex:1;">
                                             <div style="font-size:0.82rem;font-weight:800;color:var(--text-main);display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -7363,7 +7370,7 @@
                                             <div style="font-size:0.58rem;color:var(--text-muted);">${currentLang === 'kn' ? 'ನಿವ್ವಳ ಲಾಭ' : 'Net Margin'}</div>
                                         </div>
                                     </div>`;
-                                }).join('')}
+                    }).join('')}
                             </div>
                         </div>
 
@@ -7476,11 +7483,11 @@
 
                         <div style="display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 20px;">
                         ${(data.live_weather || data.live_forecast || []).map(day => {
-                    const dayTitle = currentLang === 'kn' ? (day.day_kn || knDays[day.day] || day.day) : day.day;
-                    const condTitle = currentLang === 'kn' ? (day.condition_kn || day.condition || 'ಸಾಧಾರಣ') : (day.condition || 'Normal');
-                    const iconClass = day.icon || (day.precip > 5 ? 'fa-cloud-showers-heavy' : day.precip > 0 ? 'fa-cloud-rain' : 'fa-sun');
-                    const iconColor = day.color || (day.precip > 5 ? '#3b82f6' : day.precip > 0 ? '#60a5fa' : '#f59e0b');
-                    return `
+                        const dayTitle = currentLang === 'kn' ? (day.day_kn || knDays[day.day] || day.day) : day.day;
+                        const condTitle = currentLang === 'kn' ? (day.condition_kn || day.condition || 'ಸಾಧಾರಣ') : (day.condition || 'Normal');
+                        const iconClass = day.icon || (day.precip > 5 ? 'fa-cloud-showers-heavy' : day.precip > 0 ? 'fa-cloud-rain' : 'fa-sun');
+                        const iconColor = day.color || (day.precip > 5 ? '#3b82f6' : day.precip > 0 ? '#60a5fa' : '#f59e0b');
+                        return `
                             <div style="min-width: 95px; flex: 1; background: var(--bg-filter); border-radius: var(--radius-md); padding: 8px; border: 1px solid var(--border-light); text-align: center; display:flex; flex-direction:column; justify-content:space-between;">
                                 <div>
                                     <div style="font-size: 0.72rem; color: var(--text-main); font-weight: 800;">${dayTitle}</div>
@@ -7499,7 +7506,7 @@
                                     </div>
                                 </div>
                             </div>`;
-                }).join('')}
+                    }).join('')}
                         </div>
                         
                         <h4 style="margin: 0 0 12px 0; color: var(--text-main); font-size: 0.95rem; display: flex; align-items: center; gap: 8px;">
@@ -7521,20 +7528,20 @@
                         <div style="background: var(--card-bg); border-radius: var(--radius-lg); padding: var(--space-lg); border: 1px solid var(--glass-border); box-shadow: var(--shadow-card);">
                             <ul style="margin: 0; padding-left: 20px; color: var(--text-main); line-height: 1.6; font-size: 0.9rem;">
                                 ${(data.remediation_protocols || data.protocols || []).map(p => {
-                    let translatedP = p;
-                    if (currentLang === 'kn') {
-                        if (p.includes('organic mulching')) translatedP = 'ಹೆಚ್ಚಿನ ಸಾವಯವ ಮಲ್ಚಿಂಗ್ (ಹೊದಿಕೆ) ಅಳವಡಿಸಿ (+೧೫% ತೇವಾಂಶ ಉಳಿತಾಯ).';
-                        else if (p.includes('potassium')) translatedP = 'ಬರ ನಿರೋಧಕತೆ ಹೆಚ್ಚಿಸಲು ಪೊಟ್ಯಾಸಿಯಮ್ ಪೋಷಕಾಂಶ ಸಿಂಪಡಿಸಿ.';
-                        else if (p.includes('deep, infrequent')) translatedP = 'ಆಳವಾದ ಮತ್ತು ನಿಖರ ಹನಿ ನೀರಾವರಿ ವೇಳಾಪಟ್ಟಿಗೆ ಬದಲಾಯಿಸಿ.';
-                        else if (p.includes('Delay any new sowing')) translatedP = 'ಮುಂಗಾರು ಮಳೆ ಖಚಿತವಾಗುವವರೆಗೆ ಹೊಸ ಬಿತ್ತನೆಯನ್ನು ಮುಂದೂಡಿ.';
-                        else if (p.includes('weed control')) translatedP = 'ತೇವಾಂಶ ನಷ್ಟ ತಪ್ಪಿಸಲು ಕಳೆಗಳನ್ನು ತಕ್ಷಣ ತೆಗೆದುಹಾಕಿ.';
-                        else if (p.includes('shallow surface tilling')) translatedP = 'ತೇವಾಂಶ ಆವಿಯಾಗುವುದನ್ನು ತಡೆಯಲು ಮೇಲ್ಮೈ ಮಣ್ಣನ್ನು ಹಗುರವಾಗಿ ಉಳುಮೆ ಮಾಡಿ.';
-                        else if (p.includes('shade nets')) translatedP = 'ಸೂಕ್ಷ್ಮ ಕಸಿ ಸಸಿಗಳಿಗೆ ರಕ್ಷಣಾತ್ಮಕ ಹಸಿರು ನೆರಳು ಪರದೆಗಳನ್ನು ಸಿದ್ಧಪಡಿಸಿ.';
-                        else if (p.includes('standard irrigation')) translatedP = 'ಪ್ರಮಾಣಿತ ನೀರಾವರಿ ವೇಳಾಪಟ್ಟಿಯನ್ನು ಮುಂದುವರಿಸಿ.';
-                        else if (p.includes('pest')) translatedP = 'ಕೀಟಗಳ ಬಾಧೆಯನ್ನು ನಿಯಮಿತವಾಗಿ ಗಮನಿಸಿ ಮತ್ತು ನಿಯಂತ್ರಿಸಿ.';
-                    }
-                    return `<li style="margin-bottom: 8px;">${translatedP}</li>`;
-                }).join('')}
+                        let translatedP = p;
+                        if (currentLang === 'kn') {
+                            if (p.includes('organic mulching')) translatedP = 'ಹೆಚ್ಚಿನ ಸಾವಯವ ಮಲ್ಚಿಂಗ್ (ಹೊದಿಕೆ) ಅಳವಡಿಸಿ (+೧೫% ತೇವಾಂಶ ಉಳಿತಾಯ).';
+                            else if (p.includes('potassium')) translatedP = 'ಬರ ನಿರೋಧಕತೆ ಹೆಚ್ಚಿಸಲು ಪೊಟ್ಯಾಸಿಯಮ್ ಪೋಷಕಾಂಶ ಸಿಂಪಡಿಸಿ.';
+                            else if (p.includes('deep, infrequent')) translatedP = 'ಆಳವಾದ ಮತ್ತು ನಿಖರ ಹನಿ ನೀರಾವರಿ ವೇಳಾಪಟ್ಟಿಗೆ ಬದಲಾಯಿಸಿ.';
+                            else if (p.includes('Delay any new sowing')) translatedP = 'ಮುಂಗಾರು ಮಳೆ ಖಚಿತವಾಗುವವರೆಗೆ ಹೊಸ ಬಿತ್ತನೆಯನ್ನು ಮುಂದೂಡಿ.';
+                            else if (p.includes('weed control')) translatedP = 'ತೇವಾಂಶ ನಷ್ಟ ತಪ್ಪಿಸಲು ಕಳೆಗಳನ್ನು ತಕ್ಷಣ ತೆಗೆದುಹಾಕಿ.';
+                            else if (p.includes('shallow surface tilling')) translatedP = 'ತೇವಾಂಶ ಆವಿಯಾಗುವುದನ್ನು ತಡೆಯಲು ಮೇಲ್ಮೈ ಮಣ್ಣನ್ನು ಹಗುರವಾಗಿ ಉಳುಮೆ ಮಾಡಿ.';
+                            else if (p.includes('shade nets')) translatedP = 'ಸೂಕ್ಷ್ಮ ಕಸಿ ಸಸಿಗಳಿಗೆ ರಕ್ಷಣಾತ್ಮಕ ಹಸಿರು ನೆರಳು ಪರದೆಗಳನ್ನು ಸಿದ್ಧಪಡಿಸಿ.';
+                            else if (p.includes('standard irrigation')) translatedP = 'ಪ್ರಮಾಣಿತ ನೀರಾವರಿ ವೇಳಾಪಟ್ಟಿಯನ್ನು ಮುಂದುವರಿಸಿ.';
+                            else if (p.includes('pest')) translatedP = 'ಕೀಟಗಳ ಬಾಧೆಯನ್ನು ನಿಯಮಿತವಾಗಿ ಗಮನಿಸಿ ಮತ್ತು ನಿಯಂತ್ರಿಸಿ.';
+                        }
+                        return `<li style="margin-bottom: 8px;">${translatedP}</li>`;
+                    }).join('')}
                             </ul>
                         </div>
                     </div>
@@ -8336,12 +8343,12 @@
                         <div class="pest-risk-item" data-category="${category}" onclick="togglePestCard(this)" style="background:var(--card-bg);border:1px solid var(--glass-border);border-radius:var(--radius-md);padding:14px;margin-bottom:12px;backdrop-filter:blur(16px);box-shadow:0 8px 24px rgba(0,0,0,0.08);">
                             <!-- Header row -->
                             <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px;">
-                                <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+                                <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;">
                                     <div style="width:36px;height:36px;border-radius:10px;background:${risk.color}18;color:${risk.color};display:flex;align-items:center;justify-content:center;font-size:1.05rem;border:1px solid ${risk.color}33;flex-shrink:0;">
                                         <i class="fa-solid ${risk.icon}"></i>
                                     </div>
-                                    <div style="min-width:0;">
-                                        <div style="font-weight:800;font-size:0.9rem;color:var(--text-main);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${dName}</div>
+                                    <div style="flex:1;min-width:0;">
+                                        <div style="font-weight:700;font-size:0.92rem;color:var(--text-main);line-height:1.3;letter-spacing:0.005em;white-space:normal;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;">${dName}</div>
                                         <div style="font-size:0.68rem;color:var(--text-muted);margin-top:2px;">
                                             ${currentLang === 'kn' ? 'ಬಾಧಿತ ಬೆಳೆಗಳು:' : 'Affects:'} <span style="color:var(--text-main);font-weight:600;">${dCrops}</span>
                                         </div>
