@@ -1744,7 +1744,25 @@ body.dark-theme .ai-window-header{background:rgba(0,0,0,0.15)}
             if (legend && activeTab !== 'diag') legend.style.display = 'none';
         }
 
+        function clearFirmsHotspots() {
+            if (typeof firmsHotspotsLayerGroup !== 'undefined' && firmsHotspotsLayerGroup) {
+                try { map.removeLayer(firmsHotspotsLayerGroup); } catch(e){}
+                firmsHotspotsLayerGroup.clearLayers();
+            }
+            if (typeof isFirmsLayerActive !== 'undefined') {
+                isFirmsLayerActive = false;
+            }
+            document.querySelectorAll('.firms-beacon-marker').forEach(el => el.remove());
+            const btn = document.getElementById('btn-firms-toggle');
+            if (btn) {
+                btn.style.background = 'rgba(239,68,68,0.12)';
+                btn.style.color = '#ef4444';
+                btn.innerHTML = `<i class="fa-solid fa-satellite"></i> <span>NASA Hotspots</span>`;
+            }
+        }
+
         function clearFireMarkers() {
+            clearFirmsHotspots();
             if (typeof fireLayerGroup !== 'undefined' && fireLayerGroup) {
                 fireLayerGroup.clearLayers();
             }
@@ -7584,14 +7602,7 @@ multiCropModels.forEach((model, mIdx) => {
         async function toggleFirmsHotspots() {
             const btn = document.getElementById('btn-firms-toggle');
             if (isFirmsLayerActive) {
-                map.removeLayer(firmsHotspotsLayerGroup);
-                firmsHotspotsLayerGroup.clearLayers();
-                isFirmsLayerActive = false;
-                if (btn) {
-                    btn.style.background = 'rgba(239,68,68,0.12)';
-                    btn.style.color = '#ef4444';
-                    btn.innerHTML = `<i class="fa-solid fa-satellite"></i> <span>NASA Hotspots</span>`;
-                }
+                clearFirmsHotspots();
                 return;
             }
 
@@ -7603,34 +7614,65 @@ multiCropModels.forEach((model, mIdx) => {
                 firmsHotspotsLayerGroup.clearLayers();
 
                 if (data.hotspots && data.hotspots.length > 0) {
+                    const bounds = [];
                     data.hotspots.forEach(h => {
+                        const shortName = (h.forest_division || 'Hotspot').split('(')[0].trim();
+                        const beaconHtml = `
+                            <div style="display:flex;flex-direction:column;align-items:center;cursor:pointer;">
+                                <div style="background:#ef4444;width:16px;height:16px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 14px #ef4444, 0 0 4px rgba(0,0,0,0.5);animation:pulseFire 2s infinite;"></div>
+                                <div style="background:rgba(15,23,42,0.92);backdrop-filter:blur(8px);color:#fff;font-size:0.68rem;font-weight:800;padding:2px 8px;border-radius:10px;border:1px solid #ef4444;margin-top:3px;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,0.35);letter-spacing:0.02em;">${shortName} • ${h.brightness_c}°C</div>
+                            </div>
+                        `;
                         const icon = L.divIcon({
-                            className: 'custom-hotspot-marker',
-                            html: `<div class="hotspot-pulse-marker" title="${h.forest_division}: ${h.brightness_k}K"></div>`,
-                            iconSize: [16, 16],
-                            iconAnchor: [8, 8]
+                            className: 'firms-beacon-marker',
+                            html: beaconHtml,
+                            iconSize: [120, 42],
+                            iconAnchor: [60, 8]
                         });
 
-                        const popupHtml = `
-                            <div style="font-family:'Plus Jakarta Sans',sans-serif;padding:6px;min-width:210px;">
-                                <div style="font-weight:800;color:#ef4444;font-size:0.86rem;margin-bottom:4px;"><i class="fa-solid fa-satellite-dish"></i> ${h.forest_division}</div>
+                        const tooltipHtml = `
+                            <div style="font-family:'Plus Jakarta Sans',sans-serif;padding:4px 2px;min-width:210px;">
+                                <div style="font-weight:800;color:#ef4444;font-size:0.88rem;margin-bottom:2px;"><i class="fa-solid fa-satellite-dish"></i> ${h.forest_division}</div>
                                 <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:6px;">${h.forest_type}</div>
-                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:0.68rem;margin-bottom:6px;">
-                                    <div style="background:rgba(239,68,68,0.1);padding:3px 5px;border-radius:4px;"><strong>Brightness:</strong> ${h.brightness_k} K (${h.brightness_c}°C)</div>
-                                    <div style="background:rgba(239,68,68,0.1);padding:3px 5px;border-radius:4px;"><strong>FRP:</strong> ${h.frp_mw} MW</div>
-                                    <div style="background:rgba(255,255,255,0.06);padding:3px 5px;border-radius:4px;"><strong>Satellite:</strong> ${h.satellite}</div>
-                                    <div style="background:rgba(255,255,255,0.06);padding:3px 5px;border-radius:4px;"><strong>Confidence:</strong> ${h.confidence}</div>
+                                <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:0.7rem;margin-bottom:6px;">
+                                    <div style="background:rgba(239,68,68,0.1);padding:3px 6px;border-radius:6px;"><strong>Temp:</strong> ${h.brightness_c}°C (${h.brightness_k}K)</div>
+                                    <div style="background:rgba(239,68,68,0.1);padding:3px 6px;border-radius:6px;"><strong>FRP:</strong> ${h.frp_mw} MW</div>
+                                    <div style="background:rgba(255,255,255,0.06);padding:3px 6px;border-radius:6px;"><strong>Satellite:</strong> ${h.satellite}</div>
+                                    <div style="background:rgba(255,255,255,0.06);padding:3px 6px;border-radius:6px;"><strong>Conf:</strong> ${h.confidence}</div>
                                 </div>
-                                <div style="font-size:0.62rem;color:var(--text-muted);">Source: ${h.source} &bull; ${h.acq_time}</div>
+                                <div style="font-size:0.7rem;color:#ef4444;font-weight:700;">🔥 ${currentLang === 'kn' ? 'ಸಿಮ್ಯುಲೇಶನ್‌ಗೆ ಕ್ಲಿಕ್ ಮಾಡಿ' : 'Click to run fire spread simulation'}</div>
                             </div>
                         `;
 
-                        const m = L.marker([h.lat, h.lon], { icon: icon }).bindPopup(popupHtml);
-                        m.addTo(firmsHotspotsLayerGroup);
+                        const onHotspotClick = () => {
+                            clearFirmsHotspots();
+                            setLocationMarker(h.lat, h.lon, shortName);
+                            map.flyTo([h.lat, h.lon], 12, { duration: 1.0 });
+                            fetchFireRisk(h.lat, h.lon);
+                        };
+
+                        const m = L.marker([h.lat, h.lon], { icon: icon }).addTo(firmsHotspotsLayerGroup);
+                        m.bindTooltip(tooltipHtml, { permanent: false, className: 'leaflet-tooltip' });
+                        m.on('click', onHotspotClick);
+
+                        const circle = L.circle([h.lat, h.lon], {
+                            radius: 15000,
+                            color: '#ef4444',
+                            fillColor: '#ef4444',
+                            fillOpacity: 0.12,
+                            weight: 1.5,
+                            dashArray: '4, 4'
+                        }).addTo(firmsHotspotsLayerGroup);
+                        circle.on('click', onHotspotClick);
+
+                        bounds.push([h.lat, h.lon]);
                     });
 
                     firmsHotspotsLayerGroup.addTo(map);
                     isFirmsLayerActive = true;
+                    if (bounds.length > 0) {
+                        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 8 });
+                    }
                     if (btn) {
                         btn.style.background = '#ef4444';
                         btn.style.color = '#fff';
