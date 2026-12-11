@@ -13,15 +13,15 @@ import math
 KARNATAKA_WATER_BODIES = [
     # ── A. MEGA RESERVOIRS & DAMS ──
     {"name": "Krishnaraja Sagara (KRS) Reservoir", "name_kn": "ಕೃಷ್ಣರಾಜ ಸಾಗರ (ಕೆ.ಆರ್.ಎಸ್) ಜಲಾಶಯ", "district": "Mandya / Mysuru", "lat": 12.4333, "lon": 76.5722, "radius_km": 6.5},
-    {"name": "Tungabhadra Dam & Reservoir", "name_kn": "ತುಂಗಭದ್ರಾ ಜಲಾಶಯ", "district": "Vijayanagara / Ballari", "lat": 15.2667, "lon": 76.3333, "radius_km": 11.0},
+    {"name": "Tungabhadra Dam & Reservoir", "name_kn": "ತುಂಗಭದ್ರಾ ಜಲಾಶಯ", "district": "Vijayanagara / Ballari", "lat": 15.2600, "lon": 76.3050, "radius_km": 5.0},
     {"name": "Almatti Reservoir (Lal Bahadur Shastri Sagar)", "name_kn": "ಆಲಮಟ್ಟಿ ಜಲಾಶಯ (ಕೃಷ್ಣಾ ನದಿ)", "district": "Vijayapura / Bagalkot", "lat": 16.3333, "lon": 75.8900, "radius_km": 9.5},
     {"name": "Linganamakki Reservoir (Sharavathi)", "name_kn": "ಲಿಂಗನಮಕ್ಕಿ ಜಲಾಶಯ (ಶರಾವತಿ)", "district": "Shivamogga", "lat": 14.1722, "lon": 74.8333, "radius_km": 10.0},
     {"name": "Supa Dam Reservoir (Kali River)", "name_kn": "ಸೂಪಾ ಜಲಾಶಯ (ಕಾಳಿ ನದಿ)", "district": "Uttara Kannada", "lat": 15.2833, "lon": 74.5333, "radius_km": 8.0},
-    {"name": "Kabini Reservoir (Beechanahalli)", "name_kn": "ಕಬಿನಿ ಜಲಾಶಯ (ಬೀಚನಹಳ್ಳಿ)", "district": "Mysuru", "lat": 11.9700, "lon": 76.3500, "radius_km": 6.0},
-    {"name": "Hemavathi Reservoir (Gorur Dam)", "name_kn": "ಹೇಮಾವತಿ ಜಲಾಶಯ (ಗೊರೂರು)", "district": "Hassan", "lat": 12.7900, "lon": 76.0500, "radius_km": 7.0},
+    {"name": "Kabini Reservoir (Beechanahalli)", "name_kn": "ಕಬಿನಿ ಜಲಾಶಯ (ಬೀಚನಹಳ್ಳಿ)", "district": "Mysuru", "lat": 11.9650, "lon": 76.3550, "radius_km": 2.5},
+    {"name": "Hemavathi Reservoir (Gorur Dam)", "name_kn": "ಹೇಮಾವತಿ ಜಲಾಶಯ (ಗೊರೂರು)", "district": "Hassan", "lat": 12.8150, "lon": 76.0400, "radius_km": 3.5},
     {"name": "Bhadra Reservoir (Lakkavalli)", "name_kn": "ಭದ್ರಾ ಜಲಾಶಯ (ಲಕ್ಕವಳ್ಳಿ)", "district": "Chikkamagaluru / Shivamogga", "lat": 13.7000, "lon": 75.6400, "radius_km": 6.5},
     {"name": "Harangi Reservoir", "name_kn": "ಹಾರಂಗಿ ಜಲಾಶಯ", "district": "Kodagu", "lat": 12.4900, "lon": 75.9000, "radius_km": 4.5},
-    {"name": "Malaprabha Reservoir (Renuka Sagara / Naviluteertha)", "name_kn": "ಮಲಪ್ರಭಾ (ರೇಣುಕಾ ಸಾಗರ) ಜಲಾಶಯ", "district": "Belagavi", "lat": 15.8200, "lon": 75.1200, "radius_km": 6.5},
+    {"name": "Malaprabha Reservoir (Renuka Sagara / Naviluteertha)", "name_kn": "ಮಲಪ್ರಭಾ (ರೇಣುಕಾ ಸಾಗರ) ಜಲಾಶಯ", "district": "Belagavi", "lat": 15.8200, "lon": 75.1200, "radius_km": 3.5},
     {"name": "Ghataprabha Reservoir (Hidkal Dam / Raja Lakhamagouda)", "name_kn": "ಹಿಡಕಲ್ ಜಲಾಶಯ (ಘಟಪ್ರಭಾ)", "district": "Belagavi", "lat": 16.1400, "lon": 74.6300, "radius_km": 7.0},
     {"name": "Basava Sagara (Narayanpur Dam)", "name_kn": "ಬಸವ ಸಾಗರ (ನಾರಾಯಣಪುರ) ಜಲಾಶಯ", "district": "Yadgir", "lat": 16.3200, "lon": 76.4800, "radius_km": 8.0},
     {"name": "Vani Vilasa Sagara (Mari Kanive)", "name_kn": "ವಾಣಿ ವಿಲಾಸ ಸಾಗರ (ಮಾರಿ ಕಣಿವೆ)", "district": "Chitradurga", "lat": 13.9800, "lon": 76.4900, "radius_km": 5.5},
@@ -36,7 +36,7 @@ KARNATAKA_WATER_BODIES = [
     {"name": "Markonahalli Dam (Shimsha River)", "name_kn": "ಮಾರ್ಕೋನಹಳ್ಳಿ ಜಲಾಶಯ", "district": "Tumakuru", "lat": 12.9000, "lon": 76.9200, "radius_km": 3.0},
     {"name": "Boranakanive Dam", "name_kn": "ಬೋರನಕಣಿವೆ ಜಲಾಶಯ", "district": "Tumakuru", "lat": 13.4800, "lon": 76.6000, "radius_km": 2.0},
     {"name": "Gayatri Dam", "name_kn": "ಗಾಯತ್ರಿ ಜಲಾಶಯ", "district": "Chitradurga", "lat": 13.8300, "lon": 76.5300, "radius_km": 2.2},
-    {"name": "Yagachi Reservoir (Belur Dam)", "name_kn": "ಯಾಗಚಿ ಜಲಾಶಯ (ಬೇಲೂರು)", "district": "Hassan", "lat": 13.1800, "lon": 75.8700, "radius_km": 3.2},
+    {"name": "Yagachi Reservoir (Belur Dam)", "name_kn": "ಯಾಗಚಿ ಜಲಾಶಯ (ಬೇಲೂರು)", "district": "Hassan", "lat": 13.1850, "lon": 75.8750, "radius_km": 2.0},
     {"name": "Gajanur Dam (Tunga River)", "name_kn": "ಗಜನೂರು ಜಲಾಶಯ (ತುಂಗಾ ನದಿ)", "district": "Shivamogga", "lat": 13.8550, "lon": 75.5250, "radius_km": 2.5},
     {"name": "Kodasalli Dam (Kali River)", "name_kn": "ಕೊಡಸಳ್ಳಿ ಜಲಾಶಯ", "district": "Uttara Kannada", "lat": 14.9800, "lon": 74.5500, "radius_km": 3.5},
     {"name": "Kadra Dam (Kali River)", "name_kn": "ಕದ್ರಾ ಜಲಾಶಯ", "district": "Uttara Kannada", "lat": 14.9000, "lon": 74.3300, "radius_km": 3.5},
@@ -50,15 +50,15 @@ KARNATAKA_WATER_BODIES = [
     {"name": "Hippargi Barrage (Krishna River)", "name_kn": "ಹಿಪ್ಪರಗಿ ಬ್ಯಾರೇಜ್", "district": "Bagalkot", "lat": 16.5300, "lon": 75.1800, "radius_km": 3.5},
     {"name": "Galagali Barrage", "name_kn": "ಗಲಗಲಿ ಬ್ಯಾರೇಜ್", "district": "Bagalkot", "lat": 16.4200, "lon": 75.4500, "radius_km": 2.5},
     {"name": "Krishna-Malaprabha River Confluence (Kudalasangama) & Narayanpur Backwaters", "name_kn": "ಕೂಡಲಸಂಗಮ ಕೃಷ್ಣಾ-ಮಲಪ್ರಭಾ ನದಿ ಸಂಗಮ & ನಾರಾಯಣಪುರ ಹಿನ್ನೀರು", "district": "Bagalkot / Vijayapura", "lat": 16.2000, "lon": 76.2000, "radius_km": 8.5},
-    {"name": "Cauvery (Kaveri) River & Srirangapatna Island Basin", "name_kn": "ಕಾವೇರಿ ನದಿ & ಶ್ರೀರಂಗಪಟ್ಟಣ ಜಲಪ್ರದೇಶ", "district": "Mandya", "lat": 12.4200, "lon": 76.7000, "radius_km": 4.5},
+    {"name": "Cauvery (Kaveri) River & Srirangapatna Island Basin", "name_kn": "ಕಾವೇರಿ ನದಿ & ಶ್ರೀರಂಗಪಟ್ಟಣ ಜಲಪ್ರದೇಶ", "district": "Mandya", "lat": 12.4260, "lon": 76.7050, "radius_km": 0.45},
     {"name": "Shivanasamudra Falls & Cauvery River Basin", "name_kn": "ಶಿವನಸಮುದ್ರ ಜಲಪಾತ & ಕಾವೇರಿ ಜಲಪ್ರದೇಶ", "district": "Chamarajanagar / Mandya", "lat": 12.2950, "lon": 77.1700, "radius_km": 4.0},
     {"name": "Mekedatu & Sangama (Cauvery-Arkavathi Confluence)", "name_kn": "ಮೇಕೆದಾಟು & ಸಂಗಮ", "district": "Ramanagara", "lat": 12.2700, "lon": 77.4400, "radius_km": 4.0},
-    {"name": "Tungabhadra River Basin (Hampi-Anegundi)", "name_kn": "ತುಂಗಭದ್ರಾ ನದಿ ಜಲಪ್ರದೇಶ (ಹಂಪಿ)", "district": "Vijayanagara / Koppal", "lat": 15.3400, "lon": 76.4600, "radius_km": 5.0},
+    {"name": "Tungabhadra River Basin (Hampi-Anegundi)", "name_kn": "ತುಂಗಭದ್ರಾ ನದಿ ಜಲಪ್ರದೇಶ (ಹಂಪಿ)", "district": "Vijayanagara / Koppal", "lat": 15.3420, "lon": 76.4620, "radius_km": 0.35},
     {"name": "Gokak Falls & Ghataprabha River Gorge", "name_kn": "ಗೋಕಾಕ್ ಜಲಪಾತ & ಘಟಪ್ರಭಾ ಜಲಪ್ರದೇಶ", "district": "Belagavi", "lat": 16.1850, "lon": 74.7800, "radius_km": 3.5},
     {"name": "Jog Falls & Sharavathi River Gorge", "name_kn": "ಜೋಗ ಜಲಪಾತ & ಶರಾವತಿ ಕಣಿವೆ", "district": "Shivamogga / Uttara Kannada", "lat": 14.2280, "lon": 74.8120, "radius_km": 4.0},
     {"name": "Kudli (Tunga-Bhadra River Confluence)", "name_kn": "ಕೂಡ್ಲಿ (ತುಂಗಾ-ಭದ್ರಾ ನದಿ ಸಂಗಮ)", "district": "Shivamogga", "lat": 14.0050, "lon": 75.6750, "radius_km": 3.5},
     {"name": "Triveni Sangama (Bhagamandala)", "name_kn": "ತ್ರಿವೇಣಿ ಸಂಗಮ (ಭಾಗಮಂಡಲ)", "district": "Kodagu", "lat": 12.3880, "lon": 75.5300, "radius_km": 2.5},
-    {"name": "T. Narasipura Triveni Sangama (Cauvery-Kapila Confluence)", "name_kn": "ಟಿ. ನರಸೀಪುರ ತ್ರಿವೇಣಿ ಸಂಗಮ", "district": "Mysuru", "lat": 12.2150, "lon": 76.9050, "radius_km": 3.0},
+    {"name": "T. Narasipura Triveni Sangama (Cauvery-Kapila Confluence)", "name_kn": "ಟಿ. ನರಸೀಪುರ ತ್ರಿವೇಣಿ ಸಂಗಮ", "district": "Mysuru", "lat": 12.2150, "lon": 76.9050, "radius_km": 0.15},
     {"name": "Chunchanakatte Falls & Cauvery Basin", "name_kn": "ಚುಂಚನಕಟ್ಟೆ ಜಲಪಾತ & ಕಾವೇರಿ ಜಲಪ್ರದೇಶ", "district": "Mysuru", "lat": 12.5100, "lon": 76.2800, "radius_km": 2.5},
 
     # ── B. BENGALURU CITY & URBAN LAKES ──
@@ -105,7 +105,7 @@ KARNATAKA_WATER_BODIES = [
     {"name": "Amanikere (Tumakuru Mega Lake)", "name_kn": "ಅಮಾನಿಕೆರೆ (ತುಮಕೂರು)", "district": "Tumakuru", "lat": 13.3480, "lon": 77.0880, "radius_km": 1.0},
     {"name": "Begum Talab (Vijayapura)", "name_kn": "ಬೇಗಂ ತಲಾಬ್ (ವಿಜಯಪುರ)", "district": "Vijayapura", "lat": 16.8100, "lon": 75.6800, "radius_km": 1.1},
     {"name": "Bhutnal Tank (Vijayapura)", "name_kn": "ಭೂತನಾಳ ಕೆರೆ (ವಿಜಯಪುರ)", "district": "Vijayapura", "lat": 16.8500, "lon": 75.7600, "radius_km": 1.2},
-    {"name": "Agastya Lake (Badami Caves)", "name_kn": "ಅಗಸ್ತ್ಯ ತೀರ್ಥ ಕೆರೆ (ಬಾದಾಮಿ)", "district": "Bagalkot", "lat": 15.9180, "lon": 75.6850, "radius_km": 0.7},
+    {"name": "Agastya Lake (Badami Caves)", "name_kn": "ಅಗಸ್ತ್ಯ ತೀರ್ಥ ಕೆರೆ (ಬಾದಾಮಿ)", "district": "Bagalkot", "lat": 15.9150, "lon": 75.6850, "radius_km": 0.35},
     {"name": "Sharana Basaveshwara Lake (Appan Kere)", "name_kn": "ಅಪ್ಪನ ಕೆರೆ (ಕಲಬುರಗಿ)", "district": "Kalaburagi", "lat": 17.3300, "lon": 76.8450, "radius_km": 0.8},
     {"name": "Bheemalli Lake (Kalaburagi)", "name_kn": "ಭೀಮಳ್ಳಿ ಕೆರೆ", "district": "Kalaburagi", "lat": 17.3800, "lon": 76.9200, "radius_km": 1.2},
     {"name": "Honnikere Lake (Bidar)", "name_kn": "ಹೊನ್ನಿಕೆರೆ (ಬೀದರ್)", "district": "Bidar", "lat": 17.9600, "lon": 77.4800, "radius_km": 0.9},
@@ -118,7 +118,7 @@ KARNATAKA_WATER_BODIES = [
     {"name": "Hiremagalur Kere (Chikkamagaluru)", "name_kn": "ಹಿರೆಮಗಳೂರು ಕೆರೆ", "district": "Chikkamagaluru", "lat": 13.3300, "lon": 75.7900, "radius_km": 0.8},
     {"name": "Manipal Lake", "name_kn": "ಮಣಿಪಾಲ ಕೆರೆ", "district": "Udupi", "lat": 13.3550, "lon": 74.7950, "radius_km": 0.6},
     {"name": "Pilikula Lake (Mangaluru)", "name_kn": "ಪಿಲಿಕುಳ ಕೆರೆ (ಮಂಗಳೂರು)", "district": "Dakshina Kannada", "lat": 12.9280, "lon": 74.8980, "radius_km": 0.6},
-    {"name": "Koti Teertha (Gokarna Sacred Lake)", "name_kn": "ಕೋಟಿ ತೀರ್ಥ (ಗೋಕರ್ಣ)", "district": "Uttara Kannada", "lat": 14.5450, "lon": 74.3200, "radius_km": 0.4}
+    {"name": "Koti Teertha (Gokarna Sacred Lake)", "name_kn": "ಕೋಟಿ ತೀರ್ಥ (ಗೋಕರ್ಣ)", "district": "Uttara Kannada", "lat": 14.5450, "lon": 74.3200, "radius_km": 0.2}
 ]
 
 # ══ 2. COMPLETE KARNATAKA TOWNS & TALUKS CATALOG (200+ PLACES) ══

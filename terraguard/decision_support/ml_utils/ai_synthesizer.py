@@ -739,3 +739,125 @@ Return RAW JSON ARRAY only."""
         print(f"AI Multi-Crop Generation fallback triggered: {e}")
 
     return None
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# 8. AI LOCATION-SPECIFIC DROUGHT CONTINGENCY CROPS (Drought Matrix Card)
+# ══════════════════════════════════════════════════════════════════════════════
+def generate_ai_drought_contingency_crops(drought_ctx, language="en", custom_gemini_key=None):
+    """
+    Dynamically generates 4 location-specific drought-resilient contingency crops for the
+    selected Karnataka district/farm using Gemini AI, with zone-calibrated fallback.
+    Returns (list_of_crops, is_ai_bool).
+    """
+    is_kn = language == "kn"
+    gemini_key = _get_gemini_key(custom_gemini_key)
+    loc_name = drought_ctx.get("location_name", "Karnataka Farm")
+    district = drought_ctx.get("district", "Karnataka")
+    moisture = drought_ctx.get("current_moisture", 45)
+    spi = drought_ctx.get("spi_index", -0.45)
+    severity = drought_ctx.get("severity", "Normal")
+    annual_rain = drought_ctx.get("annual_rainfall_mm", 850)
+    aquifer_depth = drought_ctx.get("aquifer_depth", "15.0")
+    aquifer_status = drought_ctx.get("aquifer_status", "Safe")
+
+    if gemini_key:
+        lang_instr = "Write ALL text values (name, badge, detail, net_margin) in Kannada (ಕನ್ನಡ)." if is_kn else "Write all text values in concise, farmer-friendly English."
+        prompt = f"""You are a senior dryland agronomist at UAS Dharwad & UAS Bangalore.
+Location Telemetry in Karnataka:
+- Location: {loc_name} ({district} District, Karnataka)
+- Soil Moisture: {moisture}% | SPI Drought Index: {spi} ({severity}) | Annual Rainfall: {annual_rain} mm
+- Groundwater Depth: {aquifer_depth} m ({aquifer_status})
+- Language: {lang_instr}
+
+Recommend exactly 4 drought-resilient / low-water contingency crops & cultivars SPECIFICALLY suited to the soil and climate of {district} District, Karnataka (e.g. North Karnataka black soil: Jowar M35-1, Toor Dal TS-3R, Chickpea JG-11, Safflower, Bajra, Pomegranate Bhagwa; Central/South Maidan red soil: Ragi GPU-28, Horse Gram PHG-9, Groundnut TMV-2, Moringa/Tamarind; Malenadu/Coastal laterite: Cashew, Jackfruit, Cowpea/Black Gram cover crops, Vetiver/Robusta shade intercrops — do NOT recommend generic Ragi everywhere if {district} is a Black-Soil or Coastal belt).
+
+Return ONLY a JSON array of 4 objects with this exact schema:
+[
+  {{
+    "emoji": "🌾",
+    "name": "Crop & Local Cultivar Name",
+    "badge": "35d Rainless Survival",
+    "badge_color": "#10b981",
+    "detail": "Water Savings: 72% • Brief 1-line reason why it thrives in {district} drought conditions.",
+    "net_margin": "₹32,000 / ac"
+  }}
+]
+Allowed badge_color hex values: "#10b981", "#38bdf8", "#f59e0b", "#c084fc". Return RAW JSON ARRAY only."""
+
+        payload = {
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "temperature": 0.25,
+                "maxOutputTokens": 2048,
+                "responseMimeType": "application/json"
+            }
+        }
+        try:
+            raw_text = _call_gemini_api(payload, gemini_key, timeout=12.0)
+            if raw_text:
+                items = _extract_json_array(raw_text)
+                cleaned = []
+                default_colors = ["#10b981", "#38bdf8", "#f59e0b", "#c084fc"]
+                for idx, it in enumerate(items or []):
+                    if not isinstance(it, dict) or not it.get("name"):
+                        continue
+                    cleaned.append({
+                        "emoji": str(it.get("emoji") or "🌱"),
+                        "name": str(it.get("name")),
+                        "badge": str(it.get("badge") or ("ಬರ ಸಹಿಷ್ಣು" if is_kn else "Drought Hardy")),
+                        "badge_color": str(it.get("badge_color") or default_colors[idx % 4]),
+                        "detail": str(it.get("detail") or ""),
+                        "net_margin": str(it.get("net_margin") or "₹28,000 / ac"),
+                    })
+                if len(cleaned) >= 2:
+                    return cleaned[:4], True
+        except Exception as e:
+            print(f"AI Drought Contingency Crops fallback triggered: {e}")
+
+    # Zone-Calibrated Deterministic Fallback (North Black Soil vs South Maidan vs Malenadu/Coastal)
+    d_low = (district or "").lower()
+    if any(k in d_low for k in ["belagavi", "bagalkot", "vijayapura", "kalaburagi", "raichur", "ballari", "vijayanagara", "koppal", "yadgir", "bidar", "gadag", "dharwad", "haveri"]):
+        if is_kn:
+            return [
+                {"emoji": "🌾", "name": "ರಬಿ ಜೋಳ (M 35-1 ಮಾಲದಂಡಿ)", "badge": "೪೦ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ", "badge_color": "#10b981", "detail": f"ನೀರಿನ ಉಳಿತಾಯ: ೭೨% • {district} ಕಪ್ಪು ಮಣ್ಣಿನ ತೇವಾಂಶದಲ್ಲಿ ಅತ್ಯುತ್ತಮ ಇಳುವರಿ ಮತ್ತು ಜಾನುವಾರು ಮೇವು.", "net_margin": "₹32,000 / ac"},
+                {"emoji": "🫘", "name": "ತೊಗರಿ (TS-3R / GRG-811) & ಕಡಲೆ", "badge": "೪೫ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ", "badge_color": "#38bdf8", "detail": "ನೀರಿನ ಉಳಿತಾಯ: ೭೮% • ಆಳವಾದ ಬೇರುಗಳು ಒಣ ಹವೆಯಲ್ಲೂ ಸಾರಜನಕ ಸ್ಥಿರೀಕರಣ ಮಾಡುತ್ತವೆ.", "net_margin": "₹38,000 / ac"},
+                {"emoji": "🌻", "name": "ಕುಸುಬೆ (A-1) & ಸಜ್ಜೆ (ICTP-8203)", "badge": "೫೦ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ", "badge_color": "#f59e0b", "detail": "ನೀರಿನ ಉಳಿತಾಯ: ೮೪% • ೩೦೦ ಮಿಮೀ ಮಳೆಯಲ್ಲೂ ಬದುಕುವ ಕಡಿಮೆ ನೀರಿನ ಎಣ್ಣೆಕಾಳು.", "net_margin": "₹26,000 / ac"},
+                {"emoji": "🍎", "name": "ಭಗವಾ ದಾಳಿಂಬೆ & ಸೀತಾಫಲ", "badge": "೬೦+ ದಿನ ಆಳ ಬೇರು", "badge_color": "#c084fc", "detail": "ಹನಿ ನೀರಾವರಿ ಮೂಲಕ ಉತ್ತರ ಕರ್ನಾಟಕದ ಶುಷ್ಕ ಹವೆಯಲ್ಲಿ ಅತಿ ಹೆಚ್ಚು ರಫ್ತು ಲಾಭ.", "net_margin": "₹95,000 / ac"},
+            ], False
+        return [
+            {"emoji": "🌾", "name": "Rabi Sorghum / Jowar (M 35-1 Maldandi)", "badge": "40d Rainless Survival", "badge_color": "#10b981", "detail": f"Water Savings: 72% • Deep Vertisol root extraction & dual grain-fodder resilience for {district}.", "net_margin": "₹32,000 / ac"},
+            {"emoji": "🫘", "name": "Pigeonpea (TS-3R) & Chickpea (JG-11)", "badge": "45d Rainless Survival", "badge_color": "#38bdf8", "detail": "Water Savings: 78% • Deep taproot pulses built for North Karnataka black cotton dry spells.", "net_margin": "₹38,000 / ac"},
+            {"emoji": "🌻", "name": "Safflower (A-1) & Pearl Millet (Bajra)", "badge": "50d Rainless Survival", "badge_color": "#f59e0b", "detail": "Water Savings: 84% • Zero-irrigation residual moisture oilseed & heat-hardy cereal.", "net_margin": "₹26,000 / ac"},
+            {"emoji": "🍎", "name": "Pomegranate (Bhagwa) & Custard Apple", "badge": "60d+ Deep Taproot", "badge_color": "#c084fc", "detail": "Sub-surface drip + mulch yields high export margins in dry northern belts.", "net_margin": "₹95,000 / ac"},
+        ], False
+
+    if any(k in d_low for k in ["kodagu", "chikkamagaluru", "hassan", "shivamogga", "uttara kannada", "dakshina kannada", "udupi"]):
+        if is_kn:
+            return [
+                {"emoji": "🌰", "name": "ಗೋಡಂಬಿ (ಉಳ್ಳಾಲ-೧ / ವೆಂಗುರ್ಲಾ)", "badge": "೫೫ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ", "badge_color": "#10b981", "detail": f"ನೀರಿನ ಉಳಿತಾಯ: ೭೫% • {district} ಲ್ಯಾಟರೈಟ್ ಮಣ್ಣಿನಲ್ಲಿ ನೀರಾವರಿ ಇಲ್ಲದೆಯೂ ಉತ್ತಮ ಇಳುವರಿ.", "net_margin": "₹68,000 / ac"},
+                {"emoji": "🌱", "name": "ಉದ್ದು & ಅಲಸಂದೆ (ಭತ್ತದ ಕಟಾವಿನ ನಂತರ)", "badge": "೩೫ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ", "badge_color": "#38bdf8", "detail": "ನೀರಿನ ಉಳಿತಾಯ: ೮೦% • ಮಣ್ಣಿನ ತೇವಾಂಶ ಬಳಸಿ ೬೫ ದಿನಗಳಲ್ಲಿ ತ್ವರಿತ ದ್ವಿದಳ ಧಾನ್ಯ ಆದಾಯ.", "net_margin": "₹24,000 / ac"},
+                {"emoji": "🌳", "name": "ಹಲಸು (ಸಿದ್ದು / ಶಂಕರ) & ಕೋಕಮ್", "badge": "೬೦+ ದಿನ ಆಳ ಬೇರು", "badge_color": "#f59e0b", "detail": "ಬರ ನಿರೋಧಕ ಮಲೆನಾಡು/ಕರಾವಳಿ ಹಣ್ಣಿನ ಮರಗಳು ಹಾಗೂ ನೆರಳು ಹೊದಿಕೆ.", "net_margin": "₹58,000 / ac"},
+                {"emoji": "🌿", "name": "ಕಾಫಿ ತೋಟದಲ್ಲಿ ಸಿಲ್ವರ್ ಓಕ್ & ವೆಟಿವರ್ ಹುಲ್ಲು", "badge": "೫೦ ದಿನ ತೇವಾಂಶ ರಕ್ಷಣೆ", "badge_color": "#c084fc", "detail": "ಮಣ್ಣಿನ ಸವಕಳಿ ತಡೆ ಮತ್ತು ಬಿಸಿಲಿನ ಶಾಖದಿಂದ ಬೇರು ವಲಯದ ತೇವಾಂಶ ಸಂರಕ್ಷಣೆ.", "net_margin": "₹45,000 / ac"},
+            ], False
+        return [
+            {"emoji": "🌰", "name": "Cashew (Ullal-1 / Vengurla-4)", "badge": "55d Rainless Survival", "badge_color": "#10b981", "detail": f"Water Savings: 75% • Hardy lateritic tree crop thriving in {district} dry summer gaps without irrigation.", "net_margin": "₹68,000 / ac"},
+            {"emoji": "🌱", "name": "Rice-Fallow Black Gram & Cowpea", "badge": "35d Rainless Survival", "badge_color": "#38bdf8", "detail": "Water Savings: 80% • Short-duration 65-day catch crop utilizing residual paddy moisture.", "net_margin": "₹24,000 / ac"},
+            {"emoji": "🌳", "name": "Jackfruit (Siddu) & Kokum (Garcinia)", "badge": "60d+ Deep Taproot", "badge_color": "#f59e0b", "detail": "Perennial Malnad/Coastal drought insurance with zero summer irrigation once established.", "net_margin": "₹58,000 / ac"},
+            {"emoji": "🌿", "name": "Robusta Cover-Mulch & Vetiver Grass", "badge": "50d Moisture Lock", "badge_color": "#c084fc", "detail": "Living mulch & soil moisture retention strips protecting estate slopes.", "net_margin": "₹45,000 / ac"},
+        ], False
+
+    # Default: Central & Southern Maidan (Tumakuru, Kolar, Mandya, Mysuru, Bengaluru, Chitradurga, Davanagere)
+    if is_kn:
+        return [
+            {"emoji": "🌾", "name": "ರಾಗಿ (GPU-28 / ML-365)", "badge": "೨೮ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ", "badge_color": "#10b981", "detail": f"ನೀರಿನ ಉಳಿತಾಯ: ೬೫% • {district} ಕೆಂಪು ಗೋಡು ಮಣ್ಣಿನಲ್ಲಿ ಆಳವಾದ ಬೇರುಗಳಿಂದ ಬರ ತಡೆ.", "net_margin": "₹35,000 / ac"},
+            {"emoji": "🥜", "name": "ಶೇಂಗಾ (TMV-2) & ನವಣೆ", "badge": "೩೫ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ", "badge_color": "#38bdf8", "detail": "ನೀರಿನ ಉಳಿತಾಯ: ೭೪% • ಕಡಿಮೆ ಮಳೆಯಲ್ಲೂ ಸ್ಥಿರ ಎಣ್ಣೆಕಾಳು ಹಾಗೂ ಸಿರಿಧಾನ್ಯ ಉತ್ಪಾದನೆ.", "net_margin": "₹31,000 / ac"},
+            {"emoji": "🌱", "name": "ಹುರುಳಿ (PHG-9) & ಅವರೆ", "badge": "೪೨ ದಿನ ಬದುಕುಳಿಯುವಿಕೆ", "badge_color": "#f59e0b", "detail": "ನೀರಿನ ಉಳಿತಾಯ: ೮೨% • ಮಣ್ಣಿನ ತೇವಾಂಶ ಲಾಕ್ ಮಾಡುವ ನೈಸರ್ಗಿಕ ಹಸಿರೆಲೆ ಹೊದಿಕೆ.", "net_margin": "₹24,000 / ac"},
+            {"emoji": "🌳", "name": "ನುಗ್ಗೆ (PKM-1), ಹುಣಸೆ & ಹೆಬ್ಬೇವು", "badge": "೬೦+ ದಿನ ಆಳ ಬೇರು", "badge_color": "#c084fc", "detail": "ವಾರದ ನಗದು ಆದಾಯ • ಆಳವಾದ ಉಪಮಣ್ಣಿನ ತೇವಾಂಶದಿಂದ ಬರ ನಿರೋಧಕ ಕೃಷಿ ಅರಣ್ಯ.", "net_margin": "₹75,000 / ac"},
+        ], False
+    return [
+        {"emoji": "🌾", "name": "Finger Millet / Ragi (GPU-28 / ML-365)", "badge": "28d Rainless Survival", "badge_color": "#10b981", "detail": f"Water Savings: 65% • Proven red-loam dryland staple for {district} with deep root resilience.", "net_margin": "₹35,000 / ac"},
+        {"emoji": "🥜", "name": "Groundnut (TMV-2) & Foxtail Millet", "badge": "35d Rainless Survival", "badge_color": "#38bdf8", "detail": "Water Savings: 74% • Low-water oilseed + millet intercrop thriving on 300–450mm rain.", "net_margin": "₹31,000 / ac"},
+        {"emoji": "🌱", "name": "Horse Gram (PHG-9) & Field Bean (Avare)", "badge": "42d Rainless Survival", "badge_color": "#f59e0b", "detail": "Water Savings: 82% • Emergency catch crop & nitrogen-fixing living moisture mulch.", "net_margin": "₹24,000 / ac"},
+        {"emoji": "🌳", "name": "Drumstick (PKM-1), Tamarind & Melia Dubia", "badge": "60d+ Deep Taproot", "badge_color": "#c084fc", "detail": "Weekly cashflow • Zero irrigation needed once taproots reach subsoil aquifer.", "net_margin": "₹75,000 / ac"},
+    ], False

@@ -1,12 +1,26 @@
 import time
 import datetime
+import threading
 from concurrent.futures import ThreadPoolExecutor
 import requests
 
 _ENV_CACHE = {}       # (lat_r, lon_r) -> (ts, data)
 _FORECAST_CACHE = {}  # (lat_r, lon_r) -> (ts, data)
+_INFLIGHT_LOCKS = {}  # key -> threading.Lock
+_LOCKS_GUARD = threading.Lock()
 _CACHE_TTL = 600      # 10 minutes
 _HTTP_HEADERS = {"User-Agent": "TerraGuard/1.0 (Karnataka Agro-Telemetry)"}
+
+
+def _get_lock(key):
+    with _LOCKS_GUARD:
+        if len(_INFLIGHT_LOCKS) > 512:
+            _INFLIGHT_LOCKS.clear()
+        lock = _INFLIGHT_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _INFLIGHT_LOCKS[key] = lock
+        return lock
 
 
 def _get_cached(cache, key):
@@ -116,29 +130,34 @@ def get_environmental_data(lat, lon):
     if cached is not None:
         return cached
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        f_weather = pool.submit(_fetch_open_meteo_current, lat, lon)
-        f_rain = pool.submit(_fetch_open_meteo_rainfall, lat, lon)
-        f_soil = pool.submit(_fetch_soilgrids, lat, lon)
+    with _get_lock(("env", cache_key)):
+        cached = _get_cached(_ENV_CACHE, cache_key)
+        if cached is not None:
+            return cached
 
-        elevation, temp, humidity, wind_speed, is_water = f_weather.result()
-        annual_rainfall, monthly_rainfall = f_rain.result()
-        soil_ph, nitrogen, soc = f_soil.result()
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            f_weather = pool.submit(_fetch_open_meteo_current, lat, lon)
+            f_rain = pool.submit(_fetch_open_meteo_rainfall, lat, lon)
+            f_soil = pool.submit(_fetch_soilgrids, lat, lon)
 
-    result = {
-        "elevation": round(elevation if elevation is not None else 600),
-        "annual_rainfall_mm": round(annual_rainfall if annual_rainfall is not None else 1200),
-        "monthly_rainfall": monthly_rainfall,
-        "soil_ph": round(soil_ph if soil_ph is not None else 6.5, 1),
-        "nitrogen": nitrogen if nitrogen is not None else 180,
-        "soc": soc if soc is not None else 45,
-        "temp": round(temp if temp is not None else 25.0, 1),
-        "humidity": round(humidity if humidity is not None else 60),
-        "wind_speed": round(wind_speed if wind_speed is not None else 10.0, 1),
-        "is_water": is_water
-    }
-    _set_cached(_ENV_CACHE, cache_key, result)
-    return result
+            elevation, temp, humidity, wind_speed, is_water = f_weather.result()
+            annual_rainfall, monthly_rainfall = f_rain.result()
+            soil_ph, nitrogen, soc = f_soil.result()
+
+        result = {
+            "elevation": round(elevation if elevation is not None else 600),
+            "annual_rainfall_mm": round(annual_rainfall if annual_rainfall is not None else 1200),
+            "monthly_rainfall": monthly_rainfall,
+            "soil_ph": round(soil_ph if soil_ph is not None else 6.5, 1),
+            "nitrogen": nitrogen if nitrogen is not None else 180,
+            "soc": soc if soc is not None else 45,
+            "temp": round(temp if temp is not None else 25.0, 1),
+            "humidity": round(humidity if humidity is not None else 60),
+            "wind_speed": round(wind_speed if wind_speed is not None else 10.0, 1),
+            "is_water": is_water
+        }
+        _set_cached(_ENV_CACHE, cache_key, result)
+        return result
 
 
 def get_live_forecast(lat, lon):

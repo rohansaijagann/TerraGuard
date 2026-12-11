@@ -434,8 +434,16 @@ class DiagnosticsAPI(APIView):
     permission_classes = []
     
     def post(self, request):
-        lat = float(request.data.get('latitude', 13.0))
-        lon = float(request.data.get('longitude', 77.0))
+        lat = _safe_float(request.data.get('latitude'), 13.0)
+        lon = _safe_float(request.data.get('longitude'), 77.0)
+        lang = request.data.get('language', 'en') or 'en'
+        custom_key = request.data.get('gemini_api_key') or request.headers.get('X-Gemini-Key') or None
+
+        cache_key = f"diag_v2:{round(lat, 2)}:{round(lon, 2)}:{lang}"
+        if not custom_key:
+            cached_resp = _cache_get(cache_key)
+            if cached_resp is not None:
+                return Response(cached_resp)
         
         # Check if the coordinate is over land or water / outside Karnataka
         from .ml_utils.geo_validator import check_karnataka_location
@@ -639,7 +647,7 @@ class DiagnosticsAPI(APIView):
             
         # Fetch CGWB Groundwater Aquifer Data for the District
         from .ml_utils.groundwater_cgwb import get_cgwb_groundwater_status
-        from .ml_utils.ai_synthesizer import generate_ai_drought_advisory
+        from .ml_utils.ai_synthesizer import generate_ai_drought_advisory, generate_ai_drought_contingency_crops
         cgwb_data = get_cgwb_groundwater_status(geo_check.get('district', ''))
 
         # Advanced Hydrological & Satellite Indices (NDWI & VCI)
@@ -682,7 +690,7 @@ class DiagnosticsAPI(APIView):
             "recharge_unit_kn": f"{geo_check.get('district', 'ಜಿಲ್ಲೆ')} ತಾಲೂಕು ಸಹಾಯಕ ಕೃಷಿ ನಿರ್ದೇಶಕರ (ADA) ಕಚೇರಿ",
         }
 
-        # Real-time AI Hydrological & Drought Resilience Advisory
+        # Real-time AI Hydrological & Drought Resilience Advisory + Location-Specific Contingency Crops
         drought_ctx = {
             "location_name": location_name,
             "district": geo_check.get('district', 'Karnataka'),
@@ -692,15 +700,18 @@ class DiagnosticsAPI(APIView):
             "severity": severity,
             "temp_delta": temp_anomaly,
             "dry_days": dry_days,
+            "annual_rainfall_mm": annual_rain,
             "aquifer_depth": cgwb_data.get('depth_mbgl', '12.5'),
             "aquifer_status": cgwb_data.get('status', 'Safe'),
             "rain_7d": round(sum(d.get('precip', 0.0) for d in live_forecast[:7]), 1),
         }
-        lang = request.data.get('language', 'en')
-        custom_key = request.data.get('gemini_api_key') or request.headers.get('X-Gemini-Key') or None
-        ai_drought_advisory = generate_ai_drought_advisory(drought_ctx, language=lang, custom_gemini_key=custom_key)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_adv = pool.submit(generate_ai_drought_advisory, drought_ctx, language=lang, custom_gemini_key=custom_key)
+            f_crops = pool.submit(generate_ai_drought_contingency_crops, drought_ctx, language=lang, custom_gemini_key=custom_key)
+            ai_drought_advisory = f_adv.result()
+            contingency_crops, contingency_is_ai = f_crops.result()
 
-        return Response({
+        payload = {
             "coordinates": {"lat": lat, "lon": lon},
             "location_name": location_name,
             "district": geo_check.get('district', ''),
@@ -722,6 +733,8 @@ class DiagnosticsAPI(APIView):
             },
             "krishi_bhagya": krishi_bhagya,
             "ai_drought_advisory": ai_drought_advisory,
+            "contingency_crops": contingency_crops,
+            "contingency_is_ai": contingency_is_ai,
             "history": {
                 "months": months,
                 "ndvi": ndvi_history,
@@ -741,7 +754,10 @@ class DiagnosticsAPI(APIView):
             "anomaly": anomaly,
             "remediation_protocols": protocols,
             "protocols": protocols
-        })
+        }
+        if not custom_key:
+            _cache_set(cache_key, payload)
+        return Response(payload)
 
 # 4. Module 3: Forest Fire Early-Warning & Risk Prediction
 class FireRiskAPI(APIView):
