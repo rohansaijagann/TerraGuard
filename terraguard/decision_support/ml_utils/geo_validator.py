@@ -465,31 +465,48 @@ def check_karnataka_location(lat, lon):
                 "error_message_kn": f"ಜಲಮೂಲ ಪತ್ತೆಯಾಗಿದೆ ({res['name_kn']}). ಜಲಾಶಯ ಅಥವಾ ಕೆರೆಯ ಮೇಲೆ ಕೃಷಿ ವಿಶ್ಲೇಷಣೆ ಅನ್ವಯಿಸುವುದಿಲ್ಲ."
             }
 
-    # 3. Dynamic Live Reverse-Geocode Water Keyword Scanner (Optional verification)
+    # 3. Dynamic Live Reverse-Geocode Water Keyword Scanner (Optional verification, cached)
+    import time
     import requests
+    global _BDC_CACHE
     try:
-        url_bdc = f"https://api.bigdatacloud.net/data/reverse-geocode-client?latitude={lat}&longitude={lon}&localityLanguage=en"
-        r_bdc = requests.get(url_bdc, timeout=1.8)
-        if r_bdc.status_code == 200:
-            d = r_bdc.json()
-            if d.get('countryCode') == 'IN':
-                items = d.get('localityInfo', {}).get('informative', []) + d.get('localityInfo', {}).get('administrative', [])
-                for item in items:
-                    n = item.get('name', '')
-                    desc = item.get('description', '').lower()
-                    if ('water' in desc or 'lake' in desc or 'reservoir' in desc or 'dam' in desc) and scan_text_for_water(n):
-                        return {
-                            "is_valid": False,
-                            "is_water": True,
-                            "is_outside": False,
-                            "location_name": f"🌊 {n}",
-                            "location_name_kn": f"🌊 {n}",
-                            "district": "Inland Water",
-                            "error_message": f"Inland water body detected ({n}). Agricultural suitability, drought telemetry, and fire risk are not applicable over water.",
-                            "error_message_kn": f"ಜಲಮೂಲ ಪತ್ತೆಯಾಗಿದೆ ({n}). ಜಲಾಶಯ ಅಥವಾ ಕೆರೆಯ ಮೇಲೆ ಕೃಷಿ ವಿಶ್ಲೇಷಣೆ ಅನ್ವಯಿಸುವುದಿಲ್ಲ."
-                        }
-    except Exception:
-        pass
+        _BDC_CACHE
+    except NameError:
+        _BDC_CACHE = {}
+
+    bdc_key = (round(lat, 2), round(lon, 2))
+    cached_bdc = _BDC_CACHE.get(bdc_key)
+    d = None
+    if cached_bdc and (time.time() - cached_bdc[0]) < 3600:
+        d = cached_bdc[1]
+    else:
+        try:
+            url_bdc = f"https://api.bigdatacloud.net/data/reverse-geocode-client?latitude={lat}&longitude={lon}&localityLanguage=en"
+            r_bdc = requests.get(url_bdc, timeout=1.0)
+            if r_bdc.status_code == 200:
+                d = r_bdc.json()
+                if len(_BDC_CACHE) > 256:
+                    _BDC_CACHE.clear()
+                _BDC_CACHE[bdc_key] = (time.time(), d)
+        except Exception:
+            pass
+
+    if isinstance(d, dict) and d.get('countryCode') == 'IN':
+        items = d.get('localityInfo', {}).get('informative', []) + d.get('localityInfo', {}).get('administrative', [])
+        for item in items:
+            n = item.get('name', '')
+            desc = item.get('description', '').lower()
+            if ('water' in desc or 'lake' in desc or 'reservoir' in desc or 'dam' in desc) and scan_text_for_water(n):
+                return {
+                    "is_valid": False,
+                    "is_water": True,
+                    "is_outside": False,
+                    "location_name": f"🌊 {n}",
+                    "location_name_kn": f"🌊 {n}",
+                    "district": "Inland Water",
+                    "error_message": f"Inland water body detected ({n}). Agricultural suitability, drought telemetry, and fire risk are not applicable over water.",
+                    "error_message_kn": f"ಜಲಮೂಲ ಪತ್ತೆಯಾಗಿದೆ ({n}). ಜಲಾಶಯ ಅಥವಾ ಕೆರೆಯ ಮೇಲೆ ಕೃಷಿ ವಿಶ್ಲೇಷಣೆ ಅನ್ವಯಿಸುವುದಿಲ್ಲ."
+                }
 
     # 4. Check Karnataka Outer Bounding Box (Lat: 11.4°N - 18.6°N, Lon: 74.05°E - 78.65°E)
     if not (11.4 <= lat <= 18.6 and 74.05 <= lon <= 78.65):

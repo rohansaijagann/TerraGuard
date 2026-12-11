@@ -241,10 +241,7 @@ def generate_agronomist_reply(query, chat_history=None, farm_context=None, langu
 
             models_to_try = [
                 'gemini-3.5-flash-lite',
-                'gemini-3.1-flash-lite',
                 'gemini-flash-lite-latest',
-                'gemini-3.5-flash',
-                'gemini-3.6-flash',
                 'gemini-flash-latest'
             ]
             for m in models_to_try:
@@ -255,7 +252,7 @@ def generate_agronomist_reply(query, chat_history=None, farm_context=None, langu
                         data=json.dumps(payload).encode("utf-8"),
                         headers={"Content-Type": "application/json"}
                     )
-                    with urllib.request.urlopen(req, timeout=10) as response:
+                    with urllib.request.urlopen(req, timeout=8) as response:
                         resp_json = json.loads(response.read().decode("utf-8"))
                         reply = resp_json["candidates"][0]["content"]["parts"][0]["text"]
                         return {
@@ -263,7 +260,11 @@ def generate_agronomist_reply(query, chat_history=None, farm_context=None, langu
                             "source": f"Google Gemini ({m})",
                             "language": lang
                         }
-                except Exception as model_err:
+                except urllib.error.HTTPError as http_err:
+                    if http_err.code in (400, 401, 403, 429):
+                        break
+                    continue
+                except Exception:
                     continue
         except Exception as e:
             print(f"Gemini API fallback triggered: {e}")

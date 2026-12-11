@@ -60,16 +60,31 @@ def _extract_json_array(text):
             
     return objects
 
-def _call_gemini_api(payload, gemini_key, timeout=4.5):
-    """Tries active Gemini models in sequence with swift fallback."""
-    models = [
+import time as _time
+
+_KEY_COOLDOWN = {}  # key_prefix -> expiry_timestamp
+_PREFERRED_MODEL = None
+
+def _call_gemini_api(payload, gemini_key, timeout=4.0):
+    """Tries active Gemini models with fast circuit-breaking on auth/quota errors."""
+    global _PREFERRED_MODEL
+    if not gemini_key:
+        return None
+
+    key_id = gemini_key[:12]
+    if _KEY_COOLDOWN.get(key_id, 0) > _time.time():
+        return None
+
+    base_models = [
         'gemini-3.5-flash-lite',
-        'gemini-3.1-flash-lite',
         'gemini-flash-lite-latest',
-        'gemini-3.5-flash',
-        'gemini-3.6-flash',
-        'gemini-flash-latest'
+        'gemini-flash-latest',
     ]
+    if _PREFERRED_MODEL and _PREFERRED_MODEL in base_models:
+        models = [_PREFERRED_MODEL] + [m for m in base_models if m != _PREFERRED_MODEL]
+    else:
+        models = base_models
+
     for m in models:
         try:
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={gemini_key}"
@@ -80,7 +95,17 @@ def _call_gemini_api(payload, gemini_key, timeout=4.5):
             )
             with urllib.request.urlopen(req, timeout=timeout) as response:
                 resp_json = json.loads(response.read().decode("utf-8"))
-                return resp_json["candidates"][0]["content"]["parts"][0]["text"]
+                text = resp_json["candidates"][0]["content"]["parts"][0]["text"]
+                _PREFERRED_MODEL = m
+                return text
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403, 429):
+                # Quota/auth failure applies across models for this key — short cooldown
+                _KEY_COOLDOWN[key_id] = _time.time() + 45
+                return None
+            if e.code == 400:
+                return None
+            continue
         except Exception:
             continue
     return None

@@ -1,8 +1,54 @@
+from concurrent.futures import ThreadPoolExecutor
+import re as _re
+import time as _view_time
+import traceback as _traceback
 from django.shortcuts import render
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from .models import SpeciesConstraint
 from .ml_utils.data_fetcher import get_environmental_data
+
+
+def _safe_float(val, default=0.0):
+    if val is None or isinstance(val, bool):
+        return default
+    if isinstance(val, (int, float)):
+        return float(val)
+    try:
+        m = _re.search(r'-?\d+(?:\.\d+)?', str(val))
+        return float(m.group(0)) if m else default
+    except Exception:
+        return default
+
+
+def _safe_int(val, default=0):
+    return int(round(_safe_float(val, default)))
+
+
+# In-memory built-in Karnataka botanical catalog (used if SQLite DB is empty/unmigrated)
+_BUILTIN_AHP_CATALOG = [
+    {"name": "Teak", "type": "Tree", "rain_min": 1200, "rain_max": 4500, "e_min": 0, "e_max": 1200, "ph_min": 6.0, "ph_max": 7.5, "c": 8, "dr": 4, "val": "Premium high-value timber for luxury furniture and construction."},
+    {"name": "Coffee (Arabica)", "type": "Crop", "rain_min": 1200, "rain_max": 4500, "e_min": 1000, "e_max": 1500, "ph_min": 5.0, "ph_max": 6.5, "c": 3, "dr": 2, "val": "Premium export cash crop, requires significant shade canopy."},
+    {"name": "Black Pepper", "type": "Crop", "rain_min": 1200, "rain_max": 4500, "e_min": 0, "e_max": 1200, "ph_min": 5.5, "ph_max": 6.5, "c": 2, "dr": 2, "val": "High-value spice creeper, intercropped with Silver Oak or Arecanut."},
+    {"name": "Arecanut", "type": "Tree", "rain_min": 1200, "rain_max": 4500, "e_min": 0, "e_max": 1000, "ph_min": 5.0, "ph_max": 7.0, "c": 5, "dr": 3, "val": "High-demand commercial palm, excellent for multi-tier cropping."},
+    {"name": "Silver Oak", "type": "Tree", "rain_min": 1200, "rain_max": 4500, "e_min": 500, "e_max": 1800, "ph_min": 5.5, "ph_max": 7.5, "c": 6, "dr": 5, "val": "Primary shade tree for coffee estates, decent timber value."},
+    {"name": "Sandalwood", "type": "Tree", "rain_min": 550, "rain_max": 1100, "e_min": 600, "e_max": 1200, "ph_min": 6.0, "ph_max": 7.5, "c": 5, "dr": 7, "val": "Ultra-luxury aromatic wood and essential oils. Highly regulated."},
+    {"name": "Mango (Alphonso/Badami)", "type": "Tree", "rain_min": 550, "rain_max": 1100, "e_min": 0, "e_max": 900, "ph_min": 5.5, "ph_max": 7.5, "c": 6, "dr": 6, "val": "High domestic and export market demand fruit."},
+    {"name": "Finger Millet (Ragi)", "type": "Crop", "rain_min": 550, "rain_max": 1100, "e_min": 500, "e_max": 2000, "ph_min": 5.5, "ph_max": 8.0, "c": 2, "dr": 8, "val": "Crucial staple food security, excellent drought resistance."},
+    {"name": "Bamboo (Bambusa bambos)", "type": "Tree", "rain_min": 550, "rain_max": 1100, "e_min": 0, "e_max": 1500, "ph_min": 5.0, "ph_max": 8.0, "c": 10, "dr": 6, "val": "Rapid growth, construction material, supreme carbon credits."},
+    {"name": "Tamarind", "type": "Tree", "rain_min": 550, "rain_max": 1100, "e_min": 0, "e_max": 1000, "ph_min": 5.5, "ph_max": 8.0, "c": 7, "dr": 9, "val": "High drought tolerance, culinary commercial value, deep roots."},
+    {"name": "Coconut", "type": "Tree", "rain_min": 550, "rain_max": 1100, "e_min": 0, "e_max": 600, "ph_min": 5.2, "ph_max": 8.0, "c": 6, "dr": 5, "val": "Versatile cash crop (oil, coir, water)."},
+    {"name": "Red Gram (Tur Dal)", "type": "Crop", "rain_min": 550, "rain_max": 1100, "e_min": 200, "e_max": 1000, "ph_min": 6.0, "ph_max": 7.5, "c": 3, "dr": 7, "val": "Primary protein staple, nitrogen-fixing legume."},
+    {"name": "Moringa (Drumstick)", "type": "Tree", "rain_min": 550, "rain_max": 1100, "e_min": 0, "e_max": 1200, "ph_min": 6.0, "ph_max": 7.5, "c": 5, "dr": 9, "val": "Superfood export market, medicinal properties, fast-growing."},
+    {"name": "Guava", "type": "Tree", "rain_min": 550, "rain_max": 1100, "e_min": 0, "e_max": 1500, "ph_min": 5.0, "ph_max": 8.0, "c": 4, "dr": 7, "val": "Hardy fruit tree, highly profitable with low maintenance."},
+    {"name": "Neem", "type": "Tree", "rain_min": 300, "rain_max": 750, "e_min": 0, "e_max": 800, "ph_min": 6.2, "ph_max": 8.5, "c": 7, "dr": 10, "val": "Biopesticide production, extreme drought survival, soil restoration."},
+    {"name": "Sorghum (Jowar)", "type": "Crop", "rain_min": 300, "rain_max": 750, "e_min": 200, "e_max": 900, "ph_min": 6.0, "ph_max": 8.5, "c": 2, "dr": 9, "val": "Vital dryland cereal and primary livestock fodder."},
+    {"name": "Pomegranate", "type": "Tree", "rain_min": 300, "rain_max": 750, "e_min": 300, "e_max": 1200, "ph_min": 6.5, "ph_max": 8.0, "c": 4, "dr": 8, "val": "High-value export fruit, excels in arid regions with drip irrigation."},
+    {"name": "Cotton", "type": "Crop", "rain_min": 300, "rain_max": 750, "e_min": 100, "e_max": 800, "ph_min": 5.8, "ph_max": 8.0, "c": 3, "dr": 7, "val": "Major commercial cash crop for the textile industry."},
+    {"name": "Sunflower", "type": "Crop", "rain_min": 300, "rain_max": 750, "e_min": 200, "e_max": 900, "ph_min": 6.0, "ph_max": 7.5, "c": 2, "dr": 8, "val": "Commercial edible oil extraction, thrives in black soil."},
+    {"name": "Chickpea (Bengal Gram)", "type": "Crop", "rain_min": 300, "rain_max": 750, "e_min": 200, "e_max": 800, "ph_min": 6.0, "ph_max": 8.0, "c": 2, "dr": 8, "val": "Winter legume crop, vital protein source, low water footprint."},
+    {"name": "Fig (Anjeer)", "type": "Tree", "rain_min": 300, "rain_max": 750, "e_min": 300, "e_max": 1000, "ph_min": 6.0, "ph_max": 8.0, "c": 4, "dr": 9, "val": "Drought-hardy fruit, high commercial value when dried."},
+]
 
 # 1. HTML Page Loader
 def dashboard_view(request):
@@ -14,218 +60,139 @@ class RecommendationAPI(APIView):
     permission_classes = []
     
     def post(self, request):
-        # Extract coordinates (support both lat/latitude and lon/longitude)
-        lat = float(request.data.get('latitude') or request.data.get('lat') or 13.0)
-        lon = float(request.data.get('longitude') or request.data.get('lon') or 77.0)
+        try:
+            # Extract coordinates (support both lat/latitude and lon/longitude)
+            lat = _safe_float(request.data.get('latitude') or request.data.get('lat'), 13.0)
+            lon = _safe_float(request.data.get('longitude') or request.data.get('lon'), 77.0)
+            lang = request.data.get('language', 'en') or 'en'
+            custom_key = request.data.get('gemini_api_key') or request.headers.get('X-Gemini-Key') or None
 
-        # Check if the coordinate is over land or water / outside Karnataka
-        from .ml_utils.geo_validator import check_karnataka_location
-        geo_check = check_karnataka_location(lat, lon)
-        
-        if not geo_check['is_valid']:
-            return Response({
-                "invalid_location": True,
-                "is_water": geo_check['is_water'],
-                "location_name": geo_check['location_name'],
-                "location_name_kn": geo_check['location_name_kn'],
-                "message": geo_check['error_message'],
-                "message_kn": geo_check['error_message_kn']
-            })
+            has_custom_overrides = any(
+                request.data.get(k) is not None
+                for k in ('rainfall', 'annual_rainfall_mm', 'soil_ph', 'ph', 'elevation')
+            )
+            cache_key = f"recommend_v2:{round(lat, 2)}:{round(lon, 2)}:{lang}"
+            if not custom_key and not has_custom_overrides:
+                cached_resp = _cache_get(cache_key)
+                if cached_resp is not None:
+                    return Response(cached_resp)
 
-        location_name = geo_check['location_name']
-        location_name_kn = geo_check['location_name_kn']
+            # Check if the coordinate is over land or water / outside Karnataka
+            from .ml_utils.geo_validator import check_karnataka_location
+            geo_check = check_karnataka_location(lat, lon)
 
-        # Fetch Live Environmental Data
-        env_data = get_environmental_data(lat, lon)
-        
-        if env_data.get('is_water'):
-            return Response({
-                "invalid_location": True,
-                "is_water": True,
-                "location_name": geo_check['location_name'],
-                "location_name_kn": geo_check['location_name_kn'],
-                "message": "Water body detected. Please select a solid land coordinate for agricultural analysis."
-            })
-            
-        local_rainfall = float(request.data.get('rainfall') or request.data.get('annual_rainfall_mm') or env_data.get('annual_rainfall_mm', 900))
-        local_ph = float(request.data.get('soil_ph') or request.data.get('ph') or env_data.get('soil_ph', 6.5))
-        local_elevation = float(request.data.get('elevation') or env_data.get('elevation', 600))
-        
-        # Fetch CGWB Groundwater Aquifer Data for the District
-        from .ml_utils.groundwater_cgwb import get_cgwb_groundwater_status
-        from .ml_utils.yield_predictor import estimate_yield_and_revenue
-        from .ml_utils.subsidy_matcher import match_government_schemes
-        from .ml_utils.fertilizer_calculator import calculate_precision_fertilizer_dosage
-        from .ml_utils.agri_pv_modeler import model_agri_pv_dual_income
-        from .ml_utils.apmc_market_feed import get_apmc_market_intelligence
-        from .ml_utils.carbon_credit_engine import calculate_20yr_carbon_credits
-        from .ml_utils.krishi_machinery_chc import locate_nearest_chc_machinery
-        from .ml_utils.pmfby_insurance import calculate_pmfby_crop_insurance
-
-        from .ml_utils.ai_synthesizer import generate_ai_crop_recommendations, generate_ai_crop_advisory, generate_ai_multicrop_systems
-
-
-        cgwb_data = get_cgwb_groundwater_status(geo_check.get('district', ''))
-        nearest_chc = locate_nearest_chc_machinery(lat, lon)
-
-        lang = request.data.get('language', 'en')
-        custom_key = request.data.get('gemini_api_key') or request.headers.get('X-Gemini-Key') or None
-
-        crop_ctx = {
-            "location_name": location_name,
-            "district": geo_check.get('district', ''),
-            "lat": lat,
-            "lon": lon,
-            "rainfall_mm": local_rainfall,
-            "soil_ph": local_ph,
-            "elevation": local_elevation,
-            "nitrogen": env_data.get('nitrogen', 180),
-            "soc": env_data.get('soc', 0.6),
-            "aquifer_depth": cgwb_data.get('depth_mbgl', '18.5'),
-            "aquifer_status": cgwb_data.get('status', 'Safe'),
-        }
-
-        # ── 1. PRIMARY: Real-Time Generative AI Crop Recommendations ──────────
-        ai_crops = generate_ai_crop_recommendations(crop_ctx, custom_gemini_key=custom_key, timeout=5.5)
-        recommendations = []
-        is_ai_crops = False
-
-        if ai_crops and isinstance(ai_crops, list) and len(ai_crops) > 0:
-            is_ai_crops = True
-            for c in ai_crops:
-                sp_name = c.get('species', 'Crop')
-                sp_type = c.get('type', 'Crop')
-                score_val = float(c.get('score', 90.0))
-                reqs = c.get('requirements', {
-                    'rain_min': max(400, local_rainfall - 400),
-                    'rain_max': local_rainfall + 600,
-                    'elev_min': max(50, local_elevation - 300),
-                    'elev_max': local_elevation + 400,
-                    'ph_min': 5.5,
-                    'ph_max': 7.5
-                })
-                breakdown = c.get('breakdown', {
-                    'rainfall': 95.0, 'elevation': 90.0, 'ph': 92.0, 'carbon': 70.0
+            if not geo_check['is_valid']:
+                return Response({
+                    "invalid_location": True,
+                    "is_water": geo_check['is_water'],
+                    "location_name": geo_check['location_name'],
+                    "location_name_kn": geo_check['location_name_kn'],
+                    "message": geo_check['error_message'],
+                    "message_kn": geo_check['error_message_kn']
                 })
 
-                yield_info = estimate_yield_and_revenue(sp_name, local_rainfall, local_elevation, local_ph, env_data.get('nitrogen', 180), 'standard', 1.0)
-                subsidies = match_government_schemes(sp_name, geo_check.get('district', ''))
-                fertilizer_info = calculate_precision_fertilizer_dosage(sp_name, local_ph, env_data.get('nitrogen', 180), env_data.get('soc', 0.6), 1.0)
-                agri_pv_info = model_agri_pv_dual_income(sp_name, lat, yield_info['expected_gross_revenue'], 1.0)
-                apmc_info = get_apmc_market_intelligence(sp_name, lat, lon)
-                carbon_info = calculate_20yr_carbon_credits(sp_name, 1.0)
-                pmfby_info = calculate_pmfby_crop_insurance(sp_name, 1.0)
+            location_name = geo_check['location_name']
 
-                recommendations.append({
-                    "species": sp_name,
-                    "type": sp_type,
-                    "score": round(score_val, 1),
-                    "breakdown": breakdown,
-                    "requirements": reqs,
-                    "carbon_rating": c.get('carbon_rating', 6),
-                    "commercial_value": c.get('commercial_value', 'High'),
-                    "commercial_explanation": c.get('commercial_explanation', 'High market demand.'),
-                    "risk_warning": c.get('risk_warning', ''),
-                    "predicted_yield": yield_info,
-                    "matched_subsidies": subsidies,
-                    "fertilizer_dosage": fertilizer_info,
-                    "agri_pv": agri_pv_info,
-                    "apmc_mandi": apmc_info,
-                    "carbon_credits_20yr": carbon_info,
-                    "pmfby_insurance": pmfby_info
+            # Fetch Live Environmental Data (parallelized & cached inside data_fetcher)
+            env_data = get_environmental_data(lat, lon)
+
+            if env_data.get('is_water'):
+                return Response({
+                    "invalid_location": True,
+                    "is_water": True,
+                    "location_name": geo_check['location_name'],
+                    "location_name_kn": geo_check['location_name_kn'],
+                    "message": "Water body detected. Please select a solid land coordinate for agricultural analysis."
                 })
 
-        # ── 2. FAIL-SAFE FALLBACK: Deterministic AHP Algorithm ────────────────
-        district_str = geo_check.get('district', '').lower()
-        if not recommendations:
-            candidates = SpeciesConstraint.objects.all()
-            for species in candidates:
-                sp_lower = species.name.lower()
+            local_rainfall = _safe_float(request.data.get('rainfall') or request.data.get('annual_rainfall_mm') or env_data.get('annual_rainfall_mm'), 900.0)
+            local_ph = _safe_float(request.data.get('soil_ph') or request.data.get('ph') or env_data.get('soil_ph'), 6.5)
+            local_elevation = _safe_float(request.data.get('elevation') or env_data.get('elevation'), 600.0)
+            n_env = _safe_float(env_data.get('nitrogen'), 180.0)
+            soc_env = _safe_float(env_data.get('soc'), 0.6)
 
-                is_hilly = local_elevation >= 700 or local_rainfall >= 1400 or any(d in district_str for d in ['kodagu', 'chikmagalur', 'chikkamagaluru', 'sakleshpur', 'hassan', 'shivamogga'])
-                if is_hilly:
-                    # Plains and dryland crops cannot grow in cold/wet high-altitude hills
-                    if any(k in sp_lower for k in ["mango", "cotton", "sorghum", "jowar", "chickpea", "bengal gram", "safflower", "aloe", "pomegranate", "guava", "sapota", "mulberry", "finger millet", "moringa", "tamarind", "neem", "acacia", "fig", "ber", "sunflower"]):
+            from .ml_utils.groundwater_cgwb import get_cgwb_groundwater_status
+            from .ml_utils.yield_predictor import estimate_yield_and_revenue
+            from .ml_utils.subsidy_matcher import match_government_schemes
+            from .ml_utils.fertilizer_calculator import calculate_precision_fertilizer_dosage
+            from .ml_utils.agri_pv_modeler import model_agri_pv_dual_income
+            from .ml_utils.apmc_market_feed import get_apmc_market_intelligence
+            from .ml_utils.carbon_credit_engine import calculate_20yr_carbon_credits
+            from .ml_utils.krishi_machinery_chc import locate_nearest_chc_machinery
+            from .ml_utils.pmfby_insurance import calculate_pmfby_crop_insurance
+            from .ml_utils.ai_synthesizer import generate_ai_crop_recommendations, generate_ai_crop_advisory, generate_ai_multicrop_systems
+
+            cgwb_data = get_cgwb_groundwater_status(geo_check.get('district', ''))
+            nearest_chc = locate_nearest_chc_machinery(lat, lon)
+
+            crop_ctx = {
+                "location_name": location_name,
+                "district": geo_check.get('district', ''),
+                "lat": lat,
+                "lon": lon,
+                "rainfall_mm": local_rainfall,
+                "soil_ph": local_ph,
+                "elevation": local_elevation,
+                "nitrogen": n_env,
+                "soc": soc_env,
+                "aquifer_depth": cgwb_data.get('depth_mbgl', '18.5'),
+                "aquifer_status": cgwb_data.get('status', 'Safe'),
+            }
+
+            # ── 1. PRIMARY: Run Generative AI Crop Recs & Multi-Crop in parallel ─
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                fut_crops = pool.submit(generate_ai_crop_recommendations, crop_ctx, custom_gemini_key=custom_key, timeout=4.5)
+                fut_multicrop = pool.submit(generate_ai_multicrop_systems, crop_ctx, custom_gemini_key=custom_key, language=lang)
+                ai_crops = fut_crops.result()
+                multi_crop_systems = fut_multicrop.result()
+
+            recommendations = []
+            is_ai_crops = False
+
+            if ai_crops and isinstance(ai_crops, list):
+                for c in ai_crops:
+                    if not isinstance(c, dict):
                         continue
-                elif local_rainfall <= 750:
-                    # High moisture / plantation crops cannot grow in drylands without extreme irrigation
-                    if any(k in sp_lower for k in ["cardamom", "rubber", "cocoa", "coffee (arabica)", "black pepper", "tea"]):
+                    sp_name = str(c.get('species') or '').strip()
+                    if not sp_name:
                         continue
+                    sp_type = str(c.get('type') or 'Crop').strip() or 'Crop'
+                    score_val = max(50.0, min(99.0, _safe_float(c.get('score'), 90.0)))
+                    raw_reqs = c.get('requirements') if isinstance(c.get('requirements'), dict) else {}
+                    reqs = {
+                        'rain_min': _safe_float(raw_reqs.get('rain_min'), max(400, local_rainfall - 400)),
+                        'rain_max': _safe_float(raw_reqs.get('rain_max'), local_rainfall + 600),
+                        'elev_min': _safe_float(raw_reqs.get('elev_min'), max(50, local_elevation - 300)),
+                        'elev_max': _safe_float(raw_reqs.get('elev_max'), local_elevation + 400),
+                        'ph_min': _safe_float(raw_reqs.get('ph_min'), 5.5),
+                        'ph_max': _safe_float(raw_reqs.get('ph_max'), 7.5),
+                    }
+                    raw_bd = c.get('breakdown') if isinstance(c.get('breakdown'), dict) else {}
+                    breakdown = {
+                        'rainfall': _safe_float(raw_bd.get('rainfall'), 95.0),
+                        'elevation': _safe_float(raw_bd.get('elevation'), 90.0),
+                        'ph': _safe_float(raw_bd.get('ph'), 92.0),
+                        'carbon': _safe_float(raw_bd.get('carbon'), 70.0),
+                    }
 
-                zone = species.target_zone
-                if zone.min_rainfall_mm <= local_rainfall <= zone.max_rainfall_mm:
-                    rainfall_score = 100
-                else:
-                    deviation = min(abs(local_rainfall - zone.min_rainfall_mm), abs(local_rainfall - zone.max_rainfall_mm))
-                    rainfall_score = max(0, 100 - (deviation * 0.1))
-
-                if species.min_elevation_m <= local_elevation <= species.max_elevation_m:
-                    elevation_score = 100
-                else:
-                    elevation_score = 20
-
-                if species.soil_ph_min <= local_ph <= species.soil_ph_max:
-                    ph_score = 100
-                else:
-                    ph_score = 40
-                    
-                carbon_score = species.carbon_rating * 10
-                suitability = (0.40 * rainfall_score) + (0.30 * elevation_score) + (0.20 * ph_score) + (0.10 * carbon_score)
-                
-                if suitability >= 70:
-                    risk_warning = ""
-                    if local_rainfall > 2500 and species.get_type_display() == 'Crop':
-                        risk_warning = "High Fungal/Rot Risk due to heavy rainfall"
-                    elif local_rainfall < 600 and species.drought_tolerance < 5:
-                        risk_warning = "Severe Drought Stress Risk"
-                    elif local_elevation < 300 and local_rainfall > 2500:
-                        risk_warning = "High Pest & Waterlogging Risk"
-
-                    cv_lower = species.commercial_value.lower()
-                    commercial_explanation = "Standard cultivation profile with stable local demand."
-                    if "export" in cv_lower:
-                        commercial_explanation = "High global demand; suitable for lucrative export markets."
-                    elif "spice" in cv_lower:
-                        commercial_explanation = "Premium cash crop with high shelf-life and robust market prices."
-                    elif "medicinal" in cv_lower or "superfood" in cv_lower:
-                        commercial_explanation = "High demand in nutraceutical markets; resilient to local climate."
-                    elif "staple" in cv_lower or "feed" in cv_lower:
-                        commercial_explanation = "Essential food security crop with consistent local and commercial demand."
-                    elif "timber" in cv_lower:
-                        commercial_explanation = "Long-term high-value asset; highly regulated premium market."
-                    elif "oilseed" in cv_lower:
-                        commercial_explanation = "Valuable for edible oil extraction and industrial uses."
-
-                    yield_info = estimate_yield_and_revenue(species.name, local_rainfall, local_elevation, local_ph, env_data.get('nitrogen', 180), 'standard', 1.0)
-                    subsidies = match_government_schemes(species.name, zone.name)
-                    fertilizer_info = calculate_precision_fertilizer_dosage(species.name, local_ph, env_data.get('nitrogen', 180), env_data.get('soc', 0.6), 1.0)
-                    agri_pv_info = model_agri_pv_dual_income(species.name, lat, yield_info['expected_gross_revenue'], 1.0)
-                    apmc_info = get_apmc_market_intelligence(species.name, lat, lon)
-                    carbon_info = calculate_20yr_carbon_credits(species.name, 1.0)
-                    pmfby_info = calculate_pmfby_crop_insurance(species.name, 1.0)
+                    yield_info = estimate_yield_and_revenue(sp_name, local_rainfall, local_elevation, local_ph, n_env, 'standard', 1.0)
+                    subsidies = match_government_schemes(sp_name, geo_check.get('district', ''))
+                    fertilizer_info = calculate_precision_fertilizer_dosage(sp_name, local_ph, n_env, soc_env, 1.0)
+                    agri_pv_info = model_agri_pv_dual_income(sp_name, lat, yield_info['expected_gross_revenue'], 1.0)
+                    apmc_info = get_apmc_market_intelligence(sp_name, lat, lon)
+                    carbon_info = calculate_20yr_carbon_credits(sp_name, 1.0)
+                    pmfby_info = calculate_pmfby_crop_insurance(sp_name, 1.0)
 
                     recommendations.append({
-                        "species": species.name,
-                        "type": species.get_type_display(),
-                        "score": round(suitability, 1),
-                        "breakdown": {
-                            "rainfall": round(rainfall_score, 1),
-                            "elevation": round(elevation_score, 1),
-                            "ph": round(ph_score, 1),
-                            "carbon": round(carbon_score, 1)
-                        },
-                        "requirements": {
-                            "rain_min": zone.min_rainfall_mm,
-                            "rain_max": zone.max_rainfall_mm,
-                            "elev_min": species.min_elevation_m,
-                            "elev_max": species.max_elevation_m,
-                            "ph_min": species.soil_ph_min,
-                            "ph_max": species.soil_ph_max
-                        },
-                        "carbon_rating": species.carbon_rating,
-                        "commercial_value": species.commercial_value,
-                        "commercial_explanation": commercial_explanation,
-                        "risk_warning": risk_warning,
+                        "species": sp_name,
+                        "type": sp_type,
+                        "score": round(score_val, 1),
+                        "breakdown": breakdown,
+                        "requirements": reqs,
+                        "carbon_rating": _safe_int(c.get('carbon_rating'), 6),
+                        "commercial_value": str(c.get('commercial_value') or 'High'),
+                        "commercial_explanation": str(c.get('commercial_explanation') or 'High market demand.'),
+                        "risk_warning": str(c.get('risk_warning') or ''),
                         "predicted_yield": yield_info,
                         "matched_subsidies": subsidies,
                         "fertilizer_dosage": fertilizer_info,
@@ -234,115 +201,229 @@ class RecommendationAPI(APIView):
                         "carbon_credits_20yr": carbon_info,
                         "pmfby_insurance": pmfby_info
                     })
+                is_ai_crops = len(recommendations) > 0
 
-        # Sort by highest suitability score
-        recommendations = sorted(recommendations, key=lambda x: x['score'], reverse=True)
+            # ── 2. FAIL-SAFE FALLBACK: Deterministic AHP Algorithm ────────────────
+            district_str = geo_check.get('district', '').lower()
+            if not recommendations:
+                db_candidates = []
+                try:
+                    for sp in SpeciesConstraint.objects.select_related('target_zone').all():
+                        db_candidates.append({
+                            "name": sp.name,
+                            "type": sp.get_type_display(),
+                            "zone_name": sp.target_zone.name,
+                            "rain_min": sp.target_zone.min_rainfall_mm,
+                            "rain_max": sp.target_zone.max_rainfall_mm,
+                            "e_min": sp.min_elevation_m,
+                            "e_max": sp.max_elevation_m,
+                            "ph_min": sp.soil_ph_min,
+                            "ph_max": sp.soil_ph_max,
+                            "c": sp.carbon_rating,
+                            "dr": sp.drought_tolerance,
+                            "val": sp.commercial_value,
+                        })
+                except Exception as db_err:
+                    print(f"DB fallback to built-in AHP catalog: {db_err}")
 
-        # Real-time AI Agronomic Crop Synthesis (Top Card)
-        top_crop_names = [r['species'] for r in recommendations[:4]]
-        ai_crop_advisory = generate_ai_crop_advisory(crop_ctx, top_crop_names, language=lang, custom_gemini_key=custom_key)
+                candidates = db_candidates if db_candidates else _BUILTIN_AHP_CATALOG
+                is_hilly = local_elevation >= 700 or local_rainfall >= 1400 or any(
+                    d in district_str for d in ['kodagu', 'chikmagalur', 'chikkamagaluru', 'sakleshpur', 'hassan', 'shivamogga']
+                )
 
-        # ── 3. Precision Soil Health & NPK Matrix ───────────────────────────
-        district_str = geo_check.get('district', '').lower()
-        if 'belagavi' in district_str or 'vijayapura' in district_str or 'bagalkot' in district_str or 'dharwad' in district_str or 'kalaburagi' in district_str or 'raichur' in district_str or 'ballari' in district_str:
-            soil_texture = "Deep Black Soil (Vertisol)"
-            soil_texture_kn = "ಕಪ್ಪು ಹತ್ತಿ ಮಣ್ಣು (Deep Black Soil)"
-        elif 'dakshina' in district_str or 'udupi' in district_str or 'uttara kannada' in district_str or 'kodagu' in district_str:
-            soil_texture = "Lateritic Loamy Red Soil"
-            soil_texture_kn = "ಲ್ಯಾಟರೈಟ್ ಕೆಂಪು ಜೇಡಿ ಮಣ್ಣು"
-        else:
-            soil_texture = "Red Sandy Loam (Alfisols)"
-            soil_texture_kn = "ಕೆಂಪು ಮರಳು ಗೋಡು ಮಣ್ಣು"
+                for item in candidates:
+                    sp_lower = item["name"].lower()
+                    if is_hilly:
+                        if any(k in sp_lower for k in ["mango", "cotton", "sorghum", "jowar", "chickpea", "bengal gram", "safflower", "aloe", "pomegranate", "guava", "sapota", "mulberry", "finger millet", "moringa", "tamarind", "neem", "acacia", "fig", "ber", "sunflower"]):
+                            continue
+                    elif local_rainfall <= 750:
+                        if any(k in sp_lower for k in ["cardamom", "rubber", "cocoa", "coffee (arabica)", "black pepper", "tea"]):
+                            continue
 
-        n_val = env_data.get('nitrogen', 180)
-        soc_val = env_data.get('soc', 0.65)
-        p_val = round(max(12.0, min(42.0, (local_ph * 3.8) + (soc_val * 14.5))), 1)
-        k_val = round(max(140.0, min(330.0, 110.0 + (local_elevation * 0.18) + (n_val * 0.45))), 1)
+                    if item["rain_min"] <= local_rainfall <= item["rain_max"]:
+                        rainfall_score = 100
+                    else:
+                        deviation = min(abs(local_rainfall - item["rain_min"]), abs(local_rainfall - item["rain_max"]))
+                        rainfall_score = max(0, 100 - (deviation * 0.1))
 
-        soil_health = {
-            "texture": soil_texture,
-            "texture_kn": soil_texture_kn,
-            "ph": local_ph,
-            "ph_status": "Neutral" if 6.5 <= local_ph <= 7.5 else ("Slightly Acidic" if local_ph < 6.5 else "Slightly Alkaline"),
-            "nitrogen_val": n_val,
-            "nitrogen_status": "Low (<140)" if n_val < 140 else ("Optimal (140-280)" if n_val <= 280 else "High (>280)"),
-            "phosphorus_val": p_val,
-            "phosphorus_status": "Low (<15)" if p_val < 15 else ("Optimal (15-30)" if p_val <= 30 else "High (>30)"),
-            "potassium_val": k_val,
-            "potassium_status": "Medium" if k_val < 200 else "High",
-            "soc_val": soc_val,
-            "soc_status": "Medium (0.5-0.75%)" if 0.5 <= soc_val <= 0.75 else ("High (>0.75%)" if soc_val > 0.75 else "Low (<0.5%)"),
-            "dosage": {
-                "urea_kg_per_acre": max(25, round(65 - (n_val * 0.15))),
-                "dap_kg_per_acre": max(20, round(45 - (p_val * 0.4))),
-                "mop_kg_per_acre": max(15, round(35 - (k_val * 0.05))),
-                "neem_cake_kg_per_acre": 100,
-                "bio_fertilizer": "Rhizobium + PSB + Trichoderma (2 kg/acre)"
-            }
-        }
+                    elevation_score = 100 if item["e_min"] <= local_elevation <= item["e_max"] else 20
+                    ph_score = 100 if item["ph_min"] <= local_ph <= item["ph_max"] else 40
+                    carbon_score = item["c"] * 10
+                    suitability = (0.40 * rainfall_score) + (0.30 * elevation_score) + (0.20 * ph_score) + (0.10 * carbon_score)
 
-        # ── 4. Agri-PV Solar Dual-Income & PM-KUSUM Summary ────────────────
-        agri_pv_summary = {
-            "array_capacity_kwp": 100,
-            "annual_gen_kwh": 142000,
-            "ppa_tariff_inr": 3.20,
-            "annual_solar_revenue_inr": 454400,
-            "kusum_subsidy_pct": 60,
-            "kusum_subsidy_amount_inr": 1450000,
-            "co2_offset_tonnes_yr": 116.5
-        }
+                    if suitability >= 70:
+                        risk_warning = ""
+                        if local_rainfall > 2500 and item["type"] == 'Crop':
+                            risk_warning = "High Fungal/Rot Risk due to heavy rainfall"
+                        elif local_rainfall < 600 and item["dr"] < 5:
+                            risk_warning = "Severe Drought Stress Risk"
+                        elif local_elevation < 300 and local_rainfall > 2500:
+                            risk_warning = "High Pest & Waterlogging Risk"
 
-        # ── 5. APMC Top Mandi & 30-Day Forward Intelligence ─────────────────
-        apmc_top_mandi = {
-            "mandi_name": f"{geo_check.get('district', 'Karnataka')} APMC Principal Yard",
-            "distance_km": round(max(3.5, (abs(lat * 7.2) + abs(lon * 4.1)) % 18 + 4.0), 1),
-            "modal_index_change_pct": "+5.8%",
-            "price_trend_30d": "Bullish (Pre-festival demand surge)",
-            "price_trend_30d_kn": "ತೀವ್ರ ಏರಿಕೆ (ಹಬ್ಬದ ಬೇಡಿಕೆ ಹೆಚ್ಚಳ)",
-            "e_nam_integrated": True
-        }
+                        cv_lower = item["val"].lower()
+                        commercial_explanation = "Standard cultivation profile with stable local demand."
+                        if "export" in cv_lower:
+                            commercial_explanation = "High global demand; suitable for lucrative export markets."
+                        elif "spice" in cv_lower:
+                            commercial_explanation = "Premium cash crop with high shelf-life and robust market prices."
+                        elif "medicinal" in cv_lower or "superfood" in cv_lower:
+                            commercial_explanation = "High demand in nutraceutical markets; resilient to local climate."
+                        elif "staple" in cv_lower or "feed" in cv_lower:
+                            commercial_explanation = "Essential food security crop with consistent local and commercial demand."
+                        elif "timber" in cv_lower:
+                            commercial_explanation = "Long-term high-value asset; highly regulated premium market."
+                        elif "oilseed" in cv_lower:
+                            commercial_explanation = "Valuable for edible oil extraction and industrial uses."
 
-        # ── 6. PMFBY Crop Insurance Hub ─────────────────────────────────────
-        pmfby_summary = {
-            "scheme_name": "Pradhan Mantri Fasal Bima Yojana (PMFBY / Samrakshane)",
-            "scheme_name_kn": "ಪ್ರಧಾನ ಮಂತ್ರಿ ಫಸಲ್ ಬಿಮಾ ಯೋಜನೆ (ಸಂರಕ್ಷಣೆ)",
-            "kharif_farmer_share": "2.0%",
-            "rabi_farmer_share": "1.5%",
-            "horticulture_farmer_share": "5.0%",
-            "govt_subsidy_share": "Up to 95%",
-            "claim_toll_free": "1800-425-3553",
-            "portal_url": "https://samrakshane.karnataka.gov.in"
-        }
+                        yield_info = estimate_yield_and_revenue(item["name"], local_rainfall, local_elevation, local_ph, n_env, 'standard', 1.0)
+                        subsidies = match_government_schemes(item["name"], item.get("zone_name", geo_check.get('district', '')))
+                        fertilizer_info = calculate_precision_fertilizer_dosage(item["name"], local_ph, n_env, soc_env, 1.0)
+                        agri_pv_info = model_agri_pv_dual_income(item["name"], lat, yield_info['expected_gross_revenue'], 1.0)
+                        apmc_info = get_apmc_market_intelligence(item["name"], lat, lon)
+                        carbon_info = calculate_20yr_carbon_credits(item["name"], 1.0)
+                        pmfby_info = calculate_pmfby_crop_insurance(item["name"], 1.0)
 
-        # Real-Time AI 4-Tier Multi-Crop & Syntropic Agroforestry Systems
-        multi_crop_systems = generate_ai_multicrop_systems(crop_ctx, custom_gemini_key=custom_key, language=lang)
+                        recommendations.append({
+                            "species": item["name"],
+                            "type": item["type"],
+                            "score": round(suitability, 1),
+                            "breakdown": {
+                                "rainfall": round(rainfall_score, 1),
+                                "elevation": round(elevation_score, 1),
+                                "ph": round(ph_score, 1),
+                                "carbon": round(carbon_score, 1)
+                            },
+                            "requirements": {
+                                "rain_min": item["rain_min"],
+                                "rain_max": item["rain_max"],
+                                "elev_min": item["e_min"],
+                                "elev_max": item["e_max"],
+                                "ph_min": item["ph_min"],
+                                "ph_max": item["ph_max"]
+                            },
+                            "carbon_rating": item["c"],
+                            "commercial_value": item["val"],
+                            "commercial_explanation": commercial_explanation,
+                            "risk_warning": risk_warning,
+                            "predicted_yield": yield_info,
+                            "matched_subsidies": subsidies,
+                            "fertilizer_dosage": fertilizer_info,
+                            "agri_pv": agri_pv_info,
+                            "apmc_mandi": apmc_info,
+                            "carbon_credits_20yr": carbon_info,
+                            "pmfby_insurance": pmfby_info
+                        })
 
-        return Response({
-            "coordinates": {"lat": lat, "lon": lon},
-            "location_name": location_name,
-            "district": geo_check.get('district', ''),
-            "cgwb_groundwater": cgwb_data,
-            "nearest_chc_machinery": nearest_chc,
-            "soil_health": soil_health,
-            "agri_pv_summary": agri_pv_summary,
-            "apmc_top_mandi": apmc_top_mandi,
-            "pmfby_summary": pmfby_summary,
-            "is_ai_generated": is_ai_crops,
-            "engine_badge": "Live Gemini AI Agronomist" if is_ai_crops else "Scientific AHP Model (Fail-Safe)",
-            "environmental_context": {
-                "rainfall": local_rainfall, 
-                "monthly_rainfall": env_data.get('monthly_rainfall', []),
+            # Sort by highest suitability score
+            recommendations = sorted(recommendations, key=lambda x: x['score'], reverse=True)
+
+            # Real-time AI Agronomic Crop Synthesis (Top Card)
+            top_crop_names = [r['species'] for r in recommendations[:4]]
+            ai_crop_advisory = generate_ai_crop_advisory(crop_ctx, top_crop_names, language=lang, custom_gemini_key=custom_key)
+
+            # ── 3. Precision Soil Health & NPK Matrix ───────────────────────────
+            if 'belagavi' in district_str or 'vijayapura' in district_str or 'bagalkot' in district_str or 'dharwad' in district_str or 'kalaburagi' in district_str or 'raichur' in district_str or 'ballari' in district_str:
+                soil_texture = "Deep Black Soil (Vertisol)"
+                soil_texture_kn = "ಕಪ್ಪು ಹತ್ತಿ ಮಣ್ಣು (Deep Black Soil)"
+            elif 'dakshina' in district_str or 'udupi' in district_str or 'uttara kannada' in district_str or 'kodagu' in district_str:
+                soil_texture = "Lateritic Loamy Red Soil"
+                soil_texture_kn = "ಲ್ಯಾಟರೈಟ್ ಕೆಂಪು ಜೇಡಿ ಮಣ್ಣು"
+            else:
+                soil_texture = "Red Sandy Loam (Alfisols)"
+                soil_texture_kn = "ಕೆಂಪು ಮರಳು ಗೋಡು ಮಣ್ಣು"
+
+            n_val = n_env
+            soc_val = _safe_float(env_data.get('soc'), 0.65)
+            p_val = round(max(12.0, min(42.0, (local_ph * 3.8) + (soc_val * 14.5))), 1)
+            k_val = round(max(140.0, min(330.0, 110.0 + (local_elevation * 0.18) + (n_val * 0.45))), 1)
+
+            soil_health = {
+                "texture": soil_texture,
+                "texture_kn": soil_texture_kn,
                 "ph": local_ph,
-                "elevation": local_elevation,
-                "nitrogen": env_data.get('nitrogen', 0),
-                "soc": env_data.get('soc', 0),
-                "temp": env_data.get('temp', 25.0),
-                "humidity": env_data.get('humidity', 60)
-            },
-            "ai_crop_advisory": ai_crop_advisory,
-            "multi_crop_systems": multi_crop_systems,
-            "recommendations": recommendations[:50] 
-        })
+                "ph_status": "Neutral" if 6.5 <= local_ph <= 7.5 else ("Slightly Acidic" if local_ph < 6.5 else "Slightly Alkaline"),
+                "nitrogen_val": n_val,
+                "nitrogen_status": "Low (<140)" if n_val < 140 else ("Optimal (140-280)" if n_val <= 280 else "High (>280)"),
+                "phosphorus_val": p_val,
+                "phosphorus_status": "Low (<15)" if p_val < 15 else ("Optimal (15-30)" if p_val <= 30 else "High (>30)"),
+                "potassium_val": k_val,
+                "potassium_status": "Medium" if k_val < 200 else "High",
+                "soc_val": soc_val,
+                "soc_status": "Medium (0.5-0.75%)" if 0.5 <= soc_val <= 0.75 else ("High (>0.75%)" if soc_val > 0.75 else "Low (<0.5%)"),
+                "dosage": {
+                    "urea_kg_per_acre": max(25, round(65 - (n_val * 0.15))),
+                    "dap_kg_per_acre": max(20, round(45 - (p_val * 0.4))),
+                    "mop_kg_per_acre": max(15, round(35 - (k_val * 0.05))),
+                    "neem_cake_kg_per_acre": 100,
+                    "bio_fertilizer": "Rhizobium + PSB + Trichoderma (2 kg/acre)"
+                }
+            }
+
+            # ── 4. Agri-PV Solar Dual-Income & PM-KUSUM Summary ────────────────
+            agri_pv_summary = {
+                "array_capacity_kwp": 100,
+                "annual_gen_kwh": 142000,
+                "ppa_tariff_inr": 3.20,
+                "annual_solar_revenue_inr": 454400,
+                "kusum_subsidy_pct": 60,
+                "kusum_subsidy_amount_inr": 1450000,
+                "co2_offset_tonnes_yr": 116.5
+            }
+
+            # ── 5. APMC Top Mandi & 30-Day Forward Intelligence ─────────────────
+            apmc_top_mandi = {
+                "mandi_name": f"{geo_check.get('district', 'Karnataka')} APMC Principal Yard",
+                "distance_km": round(max(3.5, (abs(lat * 7.2) + abs(lon * 4.1)) % 18 + 4.0), 1),
+                "modal_index_change_pct": "+5.8%",
+                "price_trend_30d": "Bullish (Pre-festival demand surge)",
+                "price_trend_30d_kn": "ತೀವ್ರ ಏರಿಕೆ (ಹಬ್ಬದ ಬೇಡಿಕೆ ಹೆಚ್ಚಳ)",
+                "e_nam_integrated": True
+            }
+
+            # ── 6. PMFBY Crop Insurance Hub ─────────────────────────────────────
+            pmfby_summary = {
+                "scheme_name": "Pradhan Mantri Fasal Bima Yojana (PMFBY / Samrakshane)",
+                "scheme_name_kn": "ಪ್ರಧಾನ ಮಂತ್ರಿ ಫಸಲ್ ಬಿಮಾ ಯೋಜನೆ (ಸಂರಕ್ಷಣೆ)",
+                "kharif_farmer_share": "2.0%",
+                "rabi_farmer_share": "1.5%",
+                "horticulture_farmer_share": "5.0%",
+                "govt_subsidy_share": "Up to 95%",
+                "claim_toll_free": "1800-425-3553",
+                "portal_url": "https://samrakshane.karnataka.gov.in"
+            }
+
+            payload = {
+                "coordinates": {"lat": lat, "lon": lon},
+                "location_name": location_name,
+                "district": geo_check.get('district', ''),
+                "cgwb_groundwater": cgwb_data,
+                "nearest_chc_machinery": nearest_chc,
+                "soil_health": soil_health,
+                "agri_pv_summary": agri_pv_summary,
+                "apmc_top_mandi": apmc_top_mandi,
+                "pmfby_summary": pmfby_summary,
+                "is_ai_generated": is_ai_crops,
+                "engine_badge": "Live Gemini AI Agronomist" if is_ai_crops else "Scientific AHP Model (Fail-Safe)",
+                "environmental_context": {
+                    "rainfall": local_rainfall,
+                    "monthly_rainfall": env_data.get('monthly_rainfall', []),
+                    "ph": local_ph,
+                    "elevation": local_elevation,
+                    "nitrogen": n_env,
+                    "soc": soc_val,
+                    "temp": env_data.get('temp', 25.0),
+                    "humidity": env_data.get('humidity', 60)
+                },
+                "ai_crop_advisory": ai_crop_advisory,
+                "multi_crop_systems": multi_crop_systems,
+                "recommendations": recommendations[:50]
+            }
+            if not custom_key and not has_custom_overrides:
+                _cache_set(cache_key, payload)
+            return Response(payload)
+        except Exception as e:
+            _traceback.print_exc()
+            return Response({"error": f"Agro recommendation engine error: {str(e)}"}, status=500)
 
 import numpy as np
 from datetime import datetime, timedelta
@@ -374,8 +455,11 @@ class DiagnosticsAPI(APIView):
         location_name_kn = geo_check['location_name_kn']
             
         from .ml_utils.data_fetcher import get_environmental_data, get_live_forecast
-        env_data = get_environmental_data(lat, lon)
-        forecast_data = get_live_forecast(lat, lon)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            f_env = pool.submit(get_environmental_data, lat, lon)
+            f_fc = pool.submit(get_live_forecast, lat, lon)
+            env_data = f_env.result()
+            forecast_data = f_fc.result()
         
         current_temp = env_data.get('temp', 25.0)
         current_humidity = env_data.get('humidity', 60.0)
@@ -454,19 +538,22 @@ class DiagnosticsAPI(APIView):
                 w_code = d['weathercode'][i] if i < len(d.get('weathercode', [])) else 0
                 w_info = WMO_CODES.get(w_code, ("Partly Cloudy", "ಭಾಗಶಃ ಮೋಡ", "fa-cloud-sun", "#94a3b8"))
                 
-                precip_val = d['precipitation_sum'][i] if i < len(d.get('precipitation_sum', [])) else 0.0
+                precip_raw = d['precipitation_sum'][i] if i < len(d.get('precipitation_sum', [])) else 0.0
+                precip_val = _safe_float(precip_raw, 0.0)
                 precip_prob = p_prob_list[i] if i < len(p_prob_list) and p_prob_list[i] is not None else (min(100, int(precip_val * 15)) if precip_val else 10)
                 et0_val = et0_list[i] if i < len(et0_list) and et0_list[i] is not None else round(max(2.5, 5.2 - (precip_val * 0.4)), 1)
+                max_t_raw = d['temperature_2m_max'][i] if i < len(d.get('temperature_2m_max', [])) else 28.0
+                min_t_raw = d['temperature_2m_min'][i] if i < len(d.get('temperature_2m_min', [])) else 20.0
 
                 live_forecast.append({
                     "day": day_name,
                     "day_kn": day_name_kn,
                     "date": dt.strftime("%d %b"),
-                    "max_t": round(d['temperature_2m_max'][i], 1) if i < len(d.get('temperature_2m_max', [])) else 28.0,
-                    "min_t": round(d['temperature_2m_min'][i], 1) if i < len(d.get('temperature_2m_min', [])) else 20.0,
-                    "precip": round(precip_val, 1) if precip_val is not None else 0.0,
-                    "precip_prob": int(precip_prob),
-                    "et0_mm": round(et0_val, 1),
+                    "max_t": round(_safe_float(max_t_raw, 28.0), 1),
+                    "min_t": round(_safe_float(min_t_raw, 20.0), 1),
+                    "precip": round(precip_val, 1),
+                    "precip_prob": _safe_int(precip_prob, 10),
+                    "et0_mm": round(_safe_float(et0_val, 4.0), 1),
                     "code": w_code,
                     "condition": w_info[0],
                     "condition_kn": w_info[1],
@@ -831,9 +918,10 @@ class ForestBoundariesAPI(APIView):
         all_elements = []
         seen_ids = set()
 
-        for (s, w, n, e) in strips:
+        def _fetch_strip(strip):
+            s, w, n, e = strip
             query = (
-                f'[out:json][timeout:30];'
+                f'[out:json][timeout:12];'
                 f'('
                 f'way["natural"="wood"]({s},{w},{n},{e});'
                 f'way["landuse"="forest"]({s},{w},{n},{e});'
@@ -845,15 +933,20 @@ class ForestBoundariesAPI(APIView):
                     'https://overpass-api.de/api/interpreter',
                     data={'data': query},
                     headers={'User-Agent': 'TerraGuard/1.0 (academic)'},
-                    timeout=35
+                    timeout=14
                 )
                 if r.status_code == 200:
-                    for el in r.json().get('elements', []):
-                        if el.get('id') not in seen_ids:
-                            seen_ids.add(el.get('id'))
-                            all_elements.append(el)
+                    return r.json().get('elements', [])
             except Exception:
-                continue  # skip failed strips, continue with others
+                pass
+            return []
+
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            for elems in pool.map(_fetch_strip, strips):
+                for el in elems:
+                    if el.get('id') not in seen_ids:
+                        seen_ids.add(el.get('id'))
+                        all_elements.append(el)
 
         features = []
         for el in all_elements:
@@ -879,18 +972,39 @@ class ForestBoundariesAPI(APIView):
         return Response(result)
 
 # 5. Live Regional Drought Telemetry API
+def _ist_now():
+    from datetime import timezone
+    return datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)
+
+
+def _fetch_open_meteo_scan(url, timeout=10):
+    import requests
+    headers = {"User-Agent": "TerraGuard/1.0 (Karnataka Satellite Telemetry)"}
+    try:
+        res = requests.get(url, headers=headers, timeout=timeout)
+        if res.status_code == 200:
+            return res.json()
+        print(f"Open-Meteo scan HTTP {res.status_code}: {res.text[:160]}")
+    except Exception as e:
+        print(f"Open-Meteo scan request error: {e}")
+    return None
+
+
 class DroughtScanAPI(APIView):
     authentication_classes = []
     permission_classes = []
-    
+
     _cached_data = None
     _last_fetched = None
+    _cache_ttl = 300
+    _last_live_data = None
 
     def get(self, request):
-        now = datetime.now()
-        if DroughtScanAPI._cached_data and DroughtScanAPI._last_fetched and (now - DroughtScanAPI._last_fetched).total_seconds() < 300:
+        now_ts = _view_time.time()
+        if DroughtScanAPI._cached_data and DroughtScanAPI._last_fetched and (now_ts - DroughtScanAPI._last_fetched) < DroughtScanAPI._cache_ttl:
             return Response(DroughtScanAPI._cached_data)
-            
+
+        now_ist = _ist_now()
         KARNATAKA_DISTRICTS = [
             {"name": "Kalaburagi", "name_kn": "ಕಲಬುರಗಿ", "zone": "North-Eastern Dry Zone", "zone_kn": "ಈಶಾನ್ಯ ಒಣ ವಲಯ", "lat": 17.3297, "lon": 76.8343, "arid_factor": 1.4},
             {"name": "Vijayapura", "name_kn": "ವಿಜಯಪುರ", "zone": "Northern Dry Zone", "zone_kn": "ಉತ್ತರ ಒಣ ವಲಯ", "lat": 16.8302, "lon": 75.7100, "arid_factor": 1.5},
@@ -920,61 +1034,80 @@ class DroughtScanAPI(APIView):
             {"name": "Belagavi West", "name_kn": "ಬೆಳಗಾವಿ ಪಶ್ಚಿಮ", "zone": "Hilly / Transition Zone", "zone_kn": "ಮಲೆನಾಡು ಪರಿವರ್ತನಾ ವಲಯ", "lat": 15.6369, "lon": 74.5165, "arid_factor": 0.65}
         ]
 
-        import requests
+        def _build_station(d, temp, humidity, precip_list):
+            precip_7d = round(sum([p for p in precip_list if p is not None]), 1)
+            dry_days_past = sum([1 for p in precip_list if p is not None and p < 0.1])
+            heat_loss = max(0.0, (temp - 20.0) * 1.8) * d["arid_factor"]
+            rain_gain = min(50.0, precip_7d * 0.95)
+            moist_calc = (humidity * 0.35) + rain_gain - heat_loss
+            moist = max(14.0, min(94.0, round(moist_calc, 1)))
+            ndvi = round(max(0.18, min(0.92, 0.22 + (moist / 160.0) + (precip_7d / 180.0))), 2)
+            spi = round((precip_7d - (22.0 * (1.0 / d["arid_factor"]))) / 10.0, 1)
+            spi = max(-2.5, min(3.0, spi))
+            rain_deficit = f"{'+' if precip_7d >= 20 else ''}{round(((precip_7d - 20) / 20) * 100)}%"
+            return {
+                "name": d["name"],
+                "name_kn": d["name_kn"],
+                "zone": d["zone"],
+                "zone_kn": d["zone_kn"],
+                "lat": d["lat"],
+                "lon": d["lon"],
+                "temp": round(temp, 1),
+                "humidity": round(humidity),
+                "moisture": moist,
+                "ndvi": ndvi,
+                "spi": spi,
+                "rain_7d": precip_7d,
+                "rain_deficit": rain_deficit,
+                "trend_7d": [round(p, 1) if p is not None else 0.0 for p in precip_list[-7:]],
+                "dry_days": dry_days_past
+            }
+
         lats = ",".join(str(d["lat"]) for d in KARNATAKA_DISTRICTS)
         lons = ",".join(str(d["lon"]) for d in KARNATAKA_DISTRICTS)
-        url = f"https://api.open-meteo.com/v1/forecast?latitude={lats}&longitude={lons}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m&daily=precipitation_sum,temperature_2m_max&past_days=7&timezone=auto"
+        url = (
+            f"https://api.open-meteo.com/v1/forecast?latitude={lats}&longitude={lons}"
+            f"&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m"
+            f"&daily=precipitation_sum,temperature_2m_max&past_days=7&timezone=auto"
+        )
 
         raw_stations = []
-        try:
-            res = requests.get(url, timeout=7)
-            if res.status_code == 200:
-                results = res.json()
+        data_source = "live"
+        results = _fetch_open_meteo_scan(url, timeout=10)
+        if results is not None:
+            try:
                 for idx, d in enumerate(KARNATAKA_DISTRICTS):
                     w = results[idx] if isinstance(results, list) else results
                     cur = w.get('current', {})
                     daily = w.get('daily', {})
-                    
-                    temp = float(cur.get('temperature_2m', 25.0))
-                    humidity = float(cur.get('relative_humidity_2m', 60.0))
-                    precip_list = daily.get('precipitation_sum', [])
-                    precip_7d = round(sum([p for p in precip_list if p is not None]), 1)
-                    dry_days_past = sum([1 for p in precip_list if p is not None and p < 0.1])
-                    
-                    # Real-time Volumetric Soil Moisture Formula
-                    heat_loss = max(0.0, (temp - 20.0) * 1.8) * d["arid_factor"]
-                    rain_gain = min(50.0, precip_7d * 0.95)
-                    moist_calc = (humidity * 0.35) + rain_gain - heat_loss
-                    moist = max(14.0, min(94.0, round(moist_calc, 1)))
-                    
-                    ndvi = max(0.18, min(0.92, 0.22 + (moist / 160.0) + (precip_7d / 180.0)))
-                    ndvi = round(ndvi, 2)
-                    
-                    spi = round((precip_7d - (22.0 * (1.0 / d["arid_factor"]))) / 10.0, 1)
-                    if spi < -2.5: spi = -2.5
-                    elif spi > 3.0: spi = 3.0
-                    
-                    rain_deficit = f"{'+' if precip_7d >= 20 else ''}{round(((precip_7d - 20)/20)*100)}%"
-                    
-                    raw_stations.append({
-                        "name": d["name"],
-                        "name_kn": d["name_kn"],
-                        "zone": d["zone"],
-                        "zone_kn": d["zone_kn"],
-                        "lat": d["lat"],
-                        "lon": d["lon"],
-                        "temp": round(temp, 1),
-                        "humidity": round(humidity),
-                        "moisture": moist,
-                        "ndvi": ndvi,
-                        "spi": spi,
-                        "rain_7d": precip_7d,
-                        "rain_deficit": rain_deficit,
-                        "trend_7d": [round(p, 1) if p is not None else 0.0 for p in precip_list[-7:]],
-                        "dry_days": dry_days_past
-                    })
-        except Exception as e:
-            print("Drought scanner live API error:", e)
+                    temp = _safe_float(cur.get('temperature_2m'), 28.0)
+                    humidity = _safe_float(cur.get('relative_humidity_2m'), 55.0)
+                    precip_list = daily.get('precipitation_sum', []) or []
+                    raw_stations.append(_build_station(d, temp, humidity, precip_list))
+            except Exception as e:
+                print("Drought scanner parse error:", e)
+                raw_stations = []
+
+        if not raw_stations and DroughtScanAPI._last_live_data:
+            stale_payload = dict(DroughtScanAPI._last_live_data)
+            stale_payload["data_source"] = "cached_live"
+            DroughtScanAPI._cached_data = stale_payload
+            DroughtScanAPI._last_fetched = now_ts
+            DroughtScanAPI._cache_ttl = 60
+            return Response(stale_payload)
+
+        if not raw_stations:
+            # Seasonal deterministic Karnataka agro-climatic baseline (when Open-Meteo is rate-limited)
+            data_source = "baseline"
+            month = now_ist.month
+            is_monsoon = 6 <= month <= 10
+            for idx, d in enumerate(KARNATAKA_DISTRICTS):
+                af = d["arid_factor"]
+                base_temp = (23.0 + af * 7.2) if not is_monsoon else (21.5 + af * 4.5)
+                base_hum = max(24.0, min(88.0, (82.0 - af * 34.0) if not is_monsoon else (90.0 - af * 22.0)))
+                daily_rain = max(0.0, (8.0 - af * 5.2)) if is_monsoon else max(0.0, (1.6 - af * 1.1))
+                precip_list = [round(daily_rain * (0.7 + ((idx + j) % 4) * 0.2), 1) for j in range(7)]
+                raw_stations.append(_build_station(d, base_temp, base_hum, precip_list))
 
         # Dynamic quantile partitioning: guarantees 100% distinct, live non-overlapping tiers
         raw_stations.sort(key=lambda s: s["moisture"])
@@ -993,26 +1126,36 @@ class DroughtScanAPI(APIView):
             stations.append(s)
 
         payload = {
-            "fetched_at": now.strftime("%I:%M %p"),
+            "fetched_at": now_ist.strftime("%I:%M %p"),
+            "data_source": data_source,
             "total_stations": len(stations),
             "stations": stations
         }
+        if data_source == "live":
+            DroughtScanAPI._last_live_data = payload
+            DroughtScanAPI._cache_ttl = 300
+        else:
+            DroughtScanAPI._cache_ttl = 60
         DroughtScanAPI._cached_data = payload
-        DroughtScanAPI._last_fetched = now
+        DroughtScanAPI._last_fetched = now_ts
         return Response(payload)
+
 
 class FireScanAPI(APIView):
     authentication_classes = []
     permission_classes = []
-    
+
     _cached_data = None
     _last_fetched = None
+    _cache_ttl = 300
+    _last_live_data = None
 
     def get(self, request):
-        now = datetime.now()
-        if FireScanAPI._cached_data and FireScanAPI._last_fetched and (now - FireScanAPI._last_fetched).total_seconds() < 300:
+        now_ts = _view_time.time()
+        if FireScanAPI._cached_data and FireScanAPI._last_fetched and (now_ts - FireScanAPI._last_fetched) < FireScanAPI._cache_ttl:
             return Response(FireScanAPI._cached_data)
-            
+
+        now_ist = _ist_now()
         KARNATAKA_FORESTS = [
             {"name": "Bandipur Tiger Reserve", "name_kn": "ಬಂಡೀಪುರ ಹುಲಿ ಸಂರಕ್ಷಿತ ಪ್ರದೇಶ", "division": "Project Tiger Bandipur", "division_kn": "ಪ್ರಾಜೆಕ್ಟ್ ಟೈಗರ್ ಬಂಡೀಪುರ", "lat": 11.6664, "lon": 76.6293},
             {"name": "Nagarahole Tiger Reserve", "name_kn": "ನಾಗರಹೊಳೆ ಹುಲಿ ಸಂರಕ್ಷಿತ ಪ್ರದೇಶ", "division": "Nagarahole Tiger Reserve", "division_kn": "ನಾಗರಹೊಳೆ ಹುಲಿ ಸಂರಕ್ಷಿತ ಪ್ರದೇಶ", "lat": 12.0125, "lon": 76.1550},
@@ -1035,57 +1178,84 @@ class FireScanAPI(APIView):
             {"name": "Anshi National Park", "name_kn": "ಅಣಶಿ ರಾಷ್ಟ್ರೀಯ ಉದ್ಯಾನ", "division": "Uttara Kannada Wildlife", "division_kn": "ಉತ್ತರ ಕನ್ನಡ ವನ್ಯಜೀವಿ", "lat": 15.0167, "lon": 74.3833}
         ]
 
-        import requests
+        wind_dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+
+        def _build_forest(f, temp, humidity, wind_speed, wind_deg, precip_list):
+            wind_dir = wind_dirs[round(wind_deg / 45) % 8]
+            precip_7d = round(sum([p for p in precip_list if p is not None]), 1)
+            fwi_raw = (temp * 0.9) + (wind_speed * 1.3) + ((100.0 - humidity) * 0.45) - (precip_7d * 1.8)
+            fwi = max(5, min(98, round(fwi_raw)))
+            burn_prob = min(98, round(fwi * 0.92))
+            burn_radius = round(120 + (fwi * 6.5) + (wind_speed * 8))
+            return {
+                "name": f["name"],
+                "name_kn": f["name_kn"],
+                "division": f["division"],
+                "division_kn": f["division_kn"],
+                "lat": f["lat"],
+                "lon": f["lon"],
+                "temp": round(temp, 1),
+                "humidity": round(humidity),
+                "wind_speed": round(wind_speed, 1),
+                "wind_deg": wind_deg,
+                "wind_dir": wind_dir,
+                "rain_7d": precip_7d,
+                "fwi": fwi,
+                "burn_probability": burn_prob,
+                "trend_7d": [round(fwi_raw * 0.85 + (p or 0) * 0.4, 1) for p in precip_list[-7:]],
+                "burn_radius_m": burn_radius
+            }
+
         lats = ",".join(str(f["lat"]) for f in KARNATAKA_FORESTS)
         lons = ",".join(str(f["lon"]) for f in KARNATAKA_FORESTS)
-        url = f"https://api.open-meteo.com/v1/forecast?latitude={lats}&longitude={lons}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m&daily=precipitation_sum,temperature_2m_max&past_days=7&timezone=auto"
+        url = (
+            f"https://api.open-meteo.com/v1/forecast?latitude={lats}&longitude={lons}"
+            f"&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m"
+            f"&daily=precipitation_sum,temperature_2m_max&past_days=7&timezone=auto"
+        )
 
         raw_forests = []
-        try:
-            res = requests.get(url, timeout=7)
-            if res.status_code == 200:
-                results = res.json()
-                wind_dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW']
+        data_source = "live"
+        results = _fetch_open_meteo_scan(url, timeout=10)
+        if results is not None:
+            try:
                 for idx, f in enumerate(KARNATAKA_FORESTS):
                     w = results[idx] if isinstance(results, list) else results
                     cur = w.get('current', {})
                     daily = w.get('daily', {})
-                    
-                    temp = float(cur.get('temperature_2m', 24.0))
-                    humidity = float(cur.get('relative_humidity_2m', 65.0))
-                    wind_speed = float(cur.get('wind_speed_10m', 12.0))
-                    wind_deg = int(cur.get('wind_direction_10m', 180))
-                    wind_dir = wind_dirs[round(wind_deg / 45) % 8]
-                    
-                    precip_list = daily.get('precipitation_sum', [])
-                    precip_7d = round(sum([p for p in precip_list if p is not None]), 1)
-                    
-                    # Dual-Phase Rothermel FWI calculation
-                    fwi_raw = (temp * 0.9) + (wind_speed * 1.3) + ((100.0 - humidity) * 0.45) - (precip_7d * 1.8)
-                    fwi = max(5, min(98, round(fwi_raw)))
-                    burn_prob = min(98, round(fwi * 0.92))
-                    burn_radius = round(120 + (fwi * 6.5) + (wind_speed * 8))
-                    
-                    raw_forests.append({
-                        "name": f["name"],
-                        "name_kn": f["name_kn"],
-                        "division": f["division"],
-                        "division_kn": f["division_kn"],
-                        "lat": f["lat"],
-                        "lon": f["lon"],
-                        "temp": round(temp, 1),
-                        "humidity": round(humidity),
-                        "wind_speed": round(wind_speed, 1),
-                        "wind_deg": wind_deg,
-                        "wind_dir": wind_dir,
-                        "rain_7d": precip_7d,
-                        "fwi": fwi,
-                        "burn_probability": burn_prob,
-                        "trend_7d": [round(fwi_raw * 0.85 + (p or 0) * 0.4, 1) for p in precip_list[-7:]],
-                        "burn_radius_m": burn_radius
-                    })
-        except Exception as e:
-            print("Fire scan API live error:", e)
+                    temp = _safe_float(cur.get('temperature_2m'), 25.0)
+                    humidity = _safe_float(cur.get('relative_humidity_2m'), 60.0)
+                    wind_speed = _safe_float(cur.get('wind_speed_10m'), 12.0)
+                    wind_deg = _safe_int(cur.get('wind_direction_10m'), 180)
+                    precip_list = daily.get('precipitation_sum', []) or []
+                    raw_forests.append(_build_forest(f, temp, humidity, wind_speed, wind_deg, precip_list))
+            except Exception as e:
+                print("Fire scan parse error:", e)
+                raw_forests = []
+
+        if not raw_forests and FireScanAPI._last_live_data:
+            stale_payload = dict(FireScanAPI._last_live_data)
+            stale_payload["data_source"] = "cached_live"
+            FireScanAPI._cached_data = stale_payload
+            FireScanAPI._last_fetched = now_ts
+            FireScanAPI._cache_ttl = 60
+            return Response(stale_payload)
+
+        if not raw_forests:
+            # Seasonal deterministic Karnataka forest weather baseline (when Open-Meteo is rate-limited)
+            data_source = "baseline"
+            month = now_ist.month
+            is_monsoon = 6 <= month <= 10
+            for idx, f in enumerate(KARNATAKA_FORESTS):
+                # Eastern/dry scrub forests (lon > 76.2) are warmer and drier than Western Ghats (lon < 75.5)
+                dryness = max(0.2, min(1.5, (f["lon"] - 74.2) * 0.45))
+                temp = (23.5 + dryness * 5.2) if not is_monsoon else (21.5 + dryness * 3.0)
+                humidity = max(28.0, min(90.0, (78.0 - dryness * 24.0) if not is_monsoon else (88.0 - dryness * 14.0)))
+                wind_speed = 9.0 + (idx % 5) * 2.4 + dryness * 2.0
+                wind_deg = (45 + idx * 35) % 360
+                daily_rain = max(0.0, (7.0 - dryness * 3.5)) if is_monsoon else max(0.0, (1.2 - dryness * 0.8))
+                precip_list = [round(daily_rain, 1)] * 7
+                raw_forests.append(_build_forest(f, temp, humidity, wind_speed, wind_deg, precip_list))
 
         # Dynamic quantile partitioning: guarantees 100% distinct, live non-overlapping tiers
         raw_forests.sort(key=lambda x: x["fwi"], reverse=True)
@@ -1104,12 +1274,18 @@ class FireScanAPI(APIView):
             forests.append(f)
 
         payload = {
-            "fetched_at": now.strftime("%I:%M %p"),
+            "fetched_at": now_ist.strftime("%I:%M %p"),
+            "data_source": data_source,
             "total_forests": len(forests),
             "forests": forests
         }
+        if data_source == "live":
+            FireScanAPI._last_live_data = payload
+            FireScanAPI._cache_ttl = 300
+        else:
+            FireScanAPI._cache_ttl = 60
         FireScanAPI._cached_data = payload
-        FireScanAPI._last_fetched = now
+        FireScanAPI._last_fetched = now_ts
         return Response(payload)
 
 

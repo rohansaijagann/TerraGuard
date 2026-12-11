@@ -1249,7 +1249,7 @@ body.dark-theme .ai-window-header{background:rgba(0,0,0,0.15)}
                         <i class="fa-solid fa-satellite" style="color:var(--primary)"></i>
                         <span class="section-title" data-i18n="diag_title">Regional Drought Scanner</span>
                     </div>
-                    <p class="section-header section-desc" data-i18n="diag_desc">Scan Karnataka for systemic drought signatures using live satellite telemetry.</p>
+                    <p class="section-desc" style="font-size:var(--text-base);color:var(--text-muted);margin:0 0 var(--space-md);line-height:1.5;" data-i18n="diag_desc">Scan Karnataka for systemic drought signatures using live satellite telemetry.</p>
                     <div class="risk-btn-group">
                         <button onclick="scanRegion('high')" class="risk-btn risk-btn-high" data-i18n="risk_high">🔴 High Risk</button>
                         <button onclick="scanRegion('medium')" class="risk-btn risk-btn-med" data-i18n="risk_med">🟡 Med Risk</button>
@@ -7145,6 +7145,7 @@ multiCropModels.forEach((model, mIdx) => {
 
             try {
                 const res = await fetch('/api/drought-scan/');
+                if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
                 const data = await res.json();
                 if (activeTab !== 'diag') {
                     clearDroughtMarkers();
@@ -7157,16 +7158,25 @@ multiCropModels.forEach((model, mIdx) => {
                 const allStations = data.stations || [];
                 let filtered = allStations.filter(s => s.risk_level === level);
                 if (filtered.length === 0) filtered = allStations.slice(0, 8);
+                if (filtered.length === 0) {
+                    listContainer.innerHTML = `
+                        <div class="alert-box alert-warning" style="margin-top:10px;">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                            <div>${currentLang === 'kn' ? 'ಬರ ಟೆಲಿಮೆಟ್ರಿ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' : 'No telemetry stations returned. Please try again.'}</div>
+                        </div>`;
+                    return;
+                }
                 
                 let riskTitle = level === 'high' ? (currentLang === 'kn' ? '🔴 ಲೈವ್ ತೀವ್ರ ಬರ ಅಪಾಯ ನಿಲ್ದಾಣಗಳು' : '🔴 Live High Drought Risk Stations')
                               : level === 'medium' ? (currentLang === 'kn' ? '🟡 ಲೈವ್ ಮಧ್ಯಮ ನೀರಿನ ಒತ್ತಡ ನಿಲ್ದಾಣಗಳು' : '🟡 Live Moderate Stress Stations')
                               : (currentLang === 'kn' ? '🟢 ಲೈವ್ ಸಮೃದ್ಧ ತೇವಾಂಶ ನಿಲ್ದಾಣಗಳು' : '🟢 Live Well Hydrated Stations');
+                const badgeLabel = data.data_source === 'baseline' ? 'BASELINE' : (data.data_source === 'cached_live' ? 'CACHED' : 'LIVE');
                 
                 let listHtml = `
                     <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-light);">
                         <div style="font-size:0.78rem;font-weight:800;color:var(--text-main);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;">
                             <span><i class="fa-solid fa-satellite" style="color:${tierColor};margin-right:5px;"></i>${riskTitle}</span>
-                            <span style="font-size:0.65rem;background:rgba(16,185,129,0.12);color:var(--primary);padding:2px 7px;border-radius:10px;font-weight:700;">LIVE • ${data.fetched_at}</span>
+                            <span style="font-size:0.65rem;background:rgba(16,185,129,0.12);color:var(--primary);padding:2px 7px;border-radius:10px;font-weight:700;">${badgeLabel} • ${data.fetched_at || ''}</span>
                         </div>
                         <div style="display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;padding-right:2px;">
                 `;
@@ -7302,6 +7312,7 @@ multiCropModels.forEach((model, mIdx) => {
 
             try {
                 const res = await fetch('/api/fire-scan/');
+                if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
                 const data = await res.json();
                 if (activeTab !== 'fire') {
                     clearFireMarkers();
@@ -7313,16 +7324,25 @@ multiCropModels.forEach((model, mIdx) => {
                 const allForests = data.forests || [];
                 let filtered = allForests.filter(f => f.risk_level === level);
                 if (filtered.length === 0) filtered = allForests.slice(0, 6);
+                if (filtered.length === 0) {
+                    listContainer.innerHTML = `
+                        <div class="alert-box alert-warning" style="margin-top:10px;">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                            <div>${currentLang === 'kn' ? 'ಕಾಡ್ಗಿಚ್ಚು ಟೆಲಿಮೆಟ್ರಿ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.' : 'No forest telemetry returned. Please try again.'}</div>
+                        </div>`;
+                    return;
+                }
 
                 let riskTitle = level === 'high' ? (currentLang === 'kn' ? '🔴 ಲೈವ್ ತೀವ್ರ ಕಾಡ್ಗಿಚ್ಚು ಅಪಾಯ ವಲಯಗಳು' : '🔴 Live High Fire Risk Reserves')
                               : level === 'medium' ? (currentLang === 'kn' ? '🟡 ಲೈವ್ ಮಧ್ಯಮ ಅಪಾಯ ವಲಯಗಳು' : '🟡 Live Moderate Risk Reserves')
                               : (currentLang === 'kn' ? '🟢 ಲೈವ್ ಸುರಕ್ಷಿತ/ಕಡಿಮೆ ಅಪಾಯ ವಲಯಗಳು' : '🟢 Live Low Fire Risk Reserves');
+                const badgeLabel = data.data_source === 'baseline' ? 'BASELINE' : (data.data_source === 'cached_live' ? 'CACHED' : 'LIVE');
 
                 let listHtml = `
                     <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border-light);">
                         <div style="font-size:0.78rem;font-weight:800;color:var(--text-main);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;">
                             <span><i class="fa-solid fa-fire" style="color:${tierColor};margin-right:5px;"></i>${riskTitle}</span>
-                            <span style="font-size:0.65rem;background:rgba(239,68,68,0.12);color:#ef4444;padding:2px 7px;border-radius:10px;font-weight:700;">LIVE • ${data.fetched_at}</span>
+                            <span style="font-size:0.65rem;background:rgba(239,68,68,0.12);color:#ef4444;padding:2px 7px;border-radius:10px;font-weight:700;">${badgeLabel} • ${data.fetched_at || ''}</span>
                         </div>
                         <div style="display:flex;flex-direction:column;gap:6px;max-height:280px;overflow-y:auto;padding-right:2px;">
                 `;
